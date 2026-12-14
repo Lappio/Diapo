@@ -72,10 +72,10 @@ public final class StatusBarPanel extends JPanel {
 
         setLayout(new BorderLayout(8, 0));
         setBackground(UiTheme.STATUS_BG);
-        setPreferredSize(new Dimension(800, 30));
+        setPreferredSize(new Dimension(800, 36));
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UiTheme.BORDER_COLOR),
-                BorderFactory.createEmptyBorder(2, 12, 2, 12)));
+                BorderFactory.createEmptyBorder(5, 12, 3, 12)));
 
         // Left info group
         JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
@@ -85,14 +85,14 @@ public final class StatusBarPanel extends JPanel {
         pageLabel.setFont(UiTheme.UI_FONT_BOLD);
         pageLabel.setForeground(UiTheme.TEXT_PRIMARY);
 
-        JLabel sep1 = new JLabel("|");
+        JLabel sep1 = new JLabel("·");
         sep1.setForeground(UiTheme.BORDER_COLOR);
 
         selectionLabel = new JLabel("未选中元素");
         selectionLabel.setFont(UiTheme.UI_FONT_SMALL);
         selectionLabel.setForeground(UiTheme.TEXT_SECONDARY);
 
-        JLabel sep2 = new JLabel("|");
+        JLabel sep2 = new JLabel("·");
         sep2.setForeground(UiTheme.BORDER_COLOR);
 
         statusMessageLabel = new JLabel("就绪");

@@ -444,8 +444,10 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
         Presentation presentation = session.getPresentation();
         SelectionModel selection = session.getSelectionModel();
         if (selection.isFitToWindow()) {
-            if (getParent() != null && getParent().getWidth() > 0 && getParent().getHeight() > 0) {
-                return getParent().getSize();
+            if (getParent() instanceof javax.swing.JViewport) {
+                // Let the viewport fill its extent. Its previous size can force spurious
+                // scrollbars when the user shrinks a fit-to-window canvas.
+                return new Dimension(0, 0);
             }
             return new Dimension(720, 440);
         }

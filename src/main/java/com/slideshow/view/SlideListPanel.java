@@ -130,8 +130,8 @@ public final class SlideListPanel extends JPanel {
         header.setBackground(UiTheme.PANEL_BG);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
-        JLabel titleLabel = new JLabel("幻灯片页面");
+                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
+        JLabel titleLabel = new JLabel("幻灯片");
         titleLabel.setFont(UiTheme.UI_FONT_BOLD);
         titleLabel.setForeground(UiTheme.TEXT_PRIMARY);
         headerCountLabel = new JLabel("1 页");
@@ -149,6 +149,8 @@ public final class SlideListPanel extends JPanel {
         this.slideList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         this.slideList.setBackground(UiTheme.PANEL_BG);
         this.slideList.setCellRenderer(new SlideThumbnailRenderer());
+        // The viewport supplies the width. Avoid measuring (and rendering) every slide on insert.
+        this.slideList.setFixedCellWidth(1);
         this.slideList.setFixedCellHeight(THUMB_HEIGHT + 24);
         this.slideList.addListSelectionListener(e -> {
             if (e.getValueIsAdjusting() || updatingSelection) {
@@ -194,7 +196,7 @@ public final class SlideListPanel extends JPanel {
         bottomBar.setBackground(UiTheme.SURFACE_BG);
         bottomBar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UiTheme.BORDER_SUBTLE),
-                BorderFactory.createEmptyBorder(6, 6, 6, 6)));
+                BorderFactory.createEmptyBorder(9, 9, 9, 9)));
 
         JPanel row1 = new JPanel(new GridLayout(1, 2, 4, 0));
         row1.setOpaque(false);
@@ -282,7 +284,7 @@ public final class SlideListPanel extends JPanel {
         return thumbnailCache.computeIfAbsent(slide.getId(), id -> {
             RenderContext ctx = RenderContext.forPresentation(
                     session.getPresentation(), RenderContext.RenderMode.THUMBNAIL);
-            return slideRenderer.renderToImage(slide, ctx, THUMB_WIDTH, THUMB_HEIGHT);
+            return slideRenderer.renderToImage(slide, ctx, THUMB_WIDTH * 2, THUMB_HEIGHT * 2);
         });
     }
 
@@ -341,7 +343,7 @@ public final class SlideListPanel extends JPanel {
             this.slideNumber = index + 1;
             this.selected = isSelected;
             this.thumbnail = value == null ? null : getOrRenderThumbnail(value);
-            setBackground(isSelected ? UiTheme.ACCENT_LIGHT : UiTheme.PANEL_BG);
+            setBackground(UiTheme.PANEL_BG);
             return this;
         }
 
@@ -353,8 +355,15 @@ public final class SlideListPanel extends JPanel {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-                int thumbX = 30;
-                int thumbY = (getHeight() - THUMB_HEIGHT) / 2;
+                int width = Math.min(THUMB_WIDTH, getWidth() - 46);
+                int height = width * 9 / 16;
+                int thumbX = (getWidth() - width + 18) / 2;
+                int thumbY = (getHeight() - height) / 2;
+                if (selected) {
+                    g2.setColor(UiTheme.ACCENT_LIGHT);
+                    g2.fillRoundRect(6, 3, getWidth() - 12, getHeight() - 6, 14, 14);
+                }
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
                 // Slide number
                 g2.setFont(selected ? UiTheme.UI_FONT_BOLD : UiTheme.UI_FONT_SMALL);
@@ -365,24 +374,24 @@ public final class SlideListPanel extends JPanel {
 
                 // Subtle shadow behind thumbnail
                 g2.setColor(new Color(15, 23, 42, 22));
-                g2.fillRoundRect(thumbX + 1, thumbY + 2, THUMB_WIDTH, THUMB_HEIGHT, 4, 4);
+                g2.fillRoundRect(thumbX + 1, thumbY + 2, width, height, 4, 4);
 
                 // Thumbnail image
                 g2.setColor(Color.WHITE);
-                g2.fillRect(thumbX, thumbY, THUMB_WIDTH, THUMB_HEIGHT);
+                g2.fillRect(thumbX, thumbY, width, height);
                 if (thumbnail != null) {
-                    g2.drawImage(thumbnail, thumbX, thumbY, THUMB_WIDTH, THUMB_HEIGHT, null);
+                    g2.drawImage(thumbnail, thumbX, thumbY, width, height, null);
                 }
 
                 // Active / inactive border
                 if (selected) {
                     g2.setColor(UiTheme.ACCENT);
                     g2.setStroke(new BasicStroke(2.4f));
-                    g2.drawRoundRect(thumbX - 1, thumbY - 1, THUMB_WIDTH + 2, THUMB_HEIGHT + 2, 4, 4);
+                    g2.drawRoundRect(thumbX - 1, thumbY - 1, width + 2, height + 2, 4, 4);
                 } else {
                     g2.setColor(UiTheme.BORDER_COLOR);
                     g2.setStroke(new BasicStroke(1.0f));
-                    g2.drawRect(thumbX, thumbY, THUMB_WIDTH, THUMB_HEIGHT);
+                    g2.drawRect(thumbX, thumbY, width, height);
                 }
             } finally {
                 g2.dispose();

@@ -21,6 +21,7 @@ import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.io.PngExporter;
 import com.slideshow.io.SspZipXmlStorage;
 import com.slideshow.io.StorageException;
+import com.slideshow.model.DeckTemplate;
 import com.slideshow.model.ElementFactory;
 import com.slideshow.model.ImageElement;
 import com.slideshow.model.LineElement;
@@ -327,11 +328,19 @@ public final class AppController {
     }
 
     public void createBlankPresentation() {
+        createPresentation(DeckTemplate.BLANK);
+    }
+
+    public void newFromTemplate(DeckTemplate template, Window owner) {
+        confirmAndRun(owner, () -> createPresentation(template));
+    }
+
+    private void createPresentation(DeckTemplate template) {
         commitInlineEditIfActive();
         cancelActiveDragCallback.run();
-        session.replacePresentation(new Presentation("未命名演示文稿"), null);
+        session.replacePresentation(template.create(), null);
         switchToSelectTool();
-        publishStatus("已新建空白演示文稿");
+        publishStatus("已新建" + template.title());
     }
 
     public void openPresentation(Window owner) {
@@ -342,6 +351,10 @@ public final class AppController {
                 openPresentationFile(path, parent);
             }
         });
+    }
+
+    public void cancelPendingOpen() {
+        openRequest++;
     }
 
     public void openPresentationFile(Path path, Window owner) {

@@ -3,8 +3,10 @@ package com.slideshow.view;
 import com.slideshow.command.HistoryListener;
 import com.slideshow.controller.AppController;
 import com.slideshow.editor.DocumentSession;
-import com.slideshow.editor.SessionListener;
+import com.slideshow.editor.RecentDocuments;
 import com.slideshow.editor.RecoveryManager;
+import com.slideshow.editor.SessionListener;
+import com.slideshow.model.Presentation;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
@@ -17,10 +19,12 @@ import java.util.Date;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
+import javax.swing.JMenuBar;
 import javax.swing.JOptionPane;
-import javax.swing.Timer;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.Timer;
 
 /**
  * Primary desktop application window arranged as a modern 3-pane PowerPoint-inspired workspace:
@@ -42,43 +46,72 @@ public final class MainFrame extends JFrame {
     private final SlideCanvasPanel slideCanvasPanel;
     private final PropertyInspectorPanel propertyInspectorPanel;
     private final StatusBarPanel statusBarPanel;
-    private final Path recoveryDir = Path.of(System.getProperty("user.home"), ".slideshow", "recovery");
+    private final Path recoveryDir;
+    private final RecentDocuments documents;
+    private final JPanel editor = new JPanel(new BorderLayout());
+    private final JMenuBar editorMenu;
+    private final StartPanel start;
     private final RecoveryManager recovery;
     private final Timer autosave;
 
     private final SessionListener titleSessionListener = new SessionListener() {
         @Override
-        public void onSessionChanged(DocumentSession s) {
+        public void onPresentationReplaced(DocumentSession s, Presentation oldDeck, Presentation newDeck) {
+            showEditor();
+        }
+
+        @Override
+        public void onFilePathChanged(DocumentSession s, Path oldPath, Path path) {
             updateWindowTitle();
+            if (path != null) {
+                try {
+                    documents.record(path);
+                } catch (IOException ex) {
+                    showStatus("无法更新最近使用：" + ex.getMessage());
+                }
+            }
         }
     };
 
     private final HistoryListener titleHistoryListener = manager -> updateWindowTitle();
 
     public MainFrame(AppController controller) {
+        this(controller, Path.of(System.getProperty("user.home"), ".slideshow"));
+    }
+
+    public MainFrame(AppController controller, Path dataDirectory) {
+        recoveryDir = dataDirectory.resolve("recovery");
+        documents = new RecentDocuments(dataDirectory.resolve("recent.properties"));
         this.controller = Objects.requireNonNull(controller, "controller must not be null");
         this.session = controller.getSession();
 
         this.controller.setOwnerWindow(this);
 
         this.actionRegistry = new ActionRegistry(controller);
-        this.toolBarPanel = new ToolBarPanel(controller, actionRegistry);
+        this.toolBarPanel = new ToolBarPanel(controller, actionRegistry, () -> showStartScreen(true));
         this.slideListPanel = new SlideListPanel(controller, actionRegistry);
         this.slideCanvasPanel = new SlideCanvasPanel(controller, actionRegistry);
         this.propertyInspectorPanel = new PropertyInspectorPanel(controller, actionRegistry);
         this.statusBarPanel = new StatusBarPanel(session);
 
-        this.controller.setStatusMessageHandler(statusBarPanel::setStatusMessage);
+        start = new StartPanel(controller, actionRegistry, documents, this::showEditor);
+        this.controller.setStatusMessageHandler(this::showStatus);
+        try {
+            documents.load();
+        } catch (IOException ex) {
+            showStatus("无法读取最近使用：" + ex.getMessage());
+        }
 
-        recovery = new RecoveryManager(session, controller.getStorage(), recoveryDir, statusBarPanel::setStatusMessage);
+        recovery = new RecoveryManager(session, controller.getStorage(), recoveryDir, this::showStatus);
         autosave = new Timer(30_000, e -> checkpoint());
         autosave.start();
 
-        setJMenuBar(MenuBarBuilder.build(actionRegistry));
-        setLayout(new BorderLayout());
-        add(toolBarPanel, BorderLayout.NORTH);
-        add(buildWorkspaceSplitPanes(), BorderLayout.CENTER);
-        add(statusBarPanel, BorderLayout.SOUTH);
+        editorMenu = MenuBarBuilder.build(actionRegistry);
+        setJMenuBar(editorMenu);
+        editor.add(toolBarPanel, BorderLayout.NORTH);
+        editor.add(buildWorkspaceSplitPanes(), BorderLayout.CENTER);
+        editor.add(statusBarPanel, BorderLayout.SOUTH);
+        setContentPane(editor);
 
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -96,6 +129,42 @@ public final class MainFrame extends JFrame {
         setMinimumSize(new Dimension(960, 620));
         setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
         setLocationRelativeTo(null);
+    }
+
+    public void showStartScreen(boolean editing) {
+        controller.cancelPendingOpen();
+        controller.commitInlineEditIfActive();
+        slideCanvasPanel.cancelActiveDrag();
+        start.enter(editing);
+        setJMenuBar(null);
+        setContentPane(start);
+        updateWindowTitle();
+        revalidate();
+        repaint();
+    }
+
+    public boolean isStartScreen() {
+        return getContentPane() == start;
+    }
+
+    private void showEditor() {
+        if (isStartScreen()) {
+            controller.cancelPendingOpen();
+            setContentPane(editor);
+            setJMenuBar(editorMenu);
+            revalidate();
+            repaint();
+            slideCanvasPanel.requestFocusInWindow();
+        }
+        updateWindowTitle();
+    }
+
+    private void showStatus(String message) {
+        if (isStartScreen()) {
+            start.setStatus(message);
+        } else {
+            statusBarPanel.setStatusMessage(message);
+        }
     }
 
     private void checkpoint() {
@@ -128,7 +197,7 @@ public final class MainFrame extends JFrame {
                 Files.deleteIfExists(candidate);
             }
         } catch (IOException ex) {
-            statusBarPanel.setStatusMessage("无法处理恢复副本：" + ex.getMessage());
+            showStatus("无法处理恢复副本：" + ex.getMessage());
         }
     }
 
@@ -164,7 +233,7 @@ public final class MainFrame extends JFrame {
     public void updateWindowTitle() {
         String name = session.getDisplayName();
         String dirtySuffix = session.isDirty() ? " *" : "";
-        setTitle("SlideShow - " + name + dirtySuffix);
+        setTitle(isStartScreen() ? "SlideShow" : "SlideShow - " + name + dirtySuffix);
     }
 
     public AppController getController() {

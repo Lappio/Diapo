@@ -485,6 +485,7 @@ public final class ActionRegistry {
                 常用快捷键说明：
 
                 • 文件操作
+                  Ctrl + F            在开始界面搜索文稿
                   Ctrl + N            新建演示文稿
                   Ctrl + O            打开 .ssp 演示文稿
                   Ctrl + S            保存演示文稿
@@ -511,6 +512,9 @@ public final class ActionRegistry {
                   F5                  从头开始全屏放映
                   Shift + F5          从当前页开始全屏放映
                 """;
+        if (Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() == InputEvent.META_DOWN_MASK) {
+            text = text.replace("Ctrl / ⌘", "⌘").replace("Ctrl", "⌘").replace("Alt", "Option");
+        }
         JOptionPane.showMessageDialog(ownerWindow(), text, "快捷键说明", JOptionPane.INFORMATION_MESSAGE);
     }
 

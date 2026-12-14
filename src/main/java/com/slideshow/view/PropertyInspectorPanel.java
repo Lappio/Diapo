@@ -75,7 +75,12 @@ public final class PropertyInspectorPanel extends JPanel {
         @Override
         public Dimension getPreferredSize() {
             // The hidden font and geometry cards must not widen the scroll viewport.
-            return new Dimension(0, super.getPreferredSize().height);
+            for (Component card : getComponents()) {
+                if (card.isVisible()) {
+                    return new Dimension(0, card.getPreferredSize().height);
+                }
+            }
+            return super.getPreferredSize();
         }
     };
     private String activeCardName = CARD_SLIDE;
@@ -163,7 +168,7 @@ public final class PropertyInspectorPanel extends JPanel {
         header.setBackground(UiTheme.PANEL_BG);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+                BorderFactory.createEmptyBorder(12, 16, 12, 16)));
         headerTitleLabel = new JLabel("幻灯片属性");
         headerTitleLabel.setFont(UiTheme.UI_FONT_BOLD);
         headerTitleLabel.setForeground(UiTheme.TEXT_PRIMARY);
@@ -286,6 +291,7 @@ public final class PropertyInspectorPanel extends JPanel {
         this.activeCardName = cardName;
         this.headerTitleLabel.setText(title);
         this.cardLayout.show(cardContainer, cardName);
+        cardContainer.revalidate();
     }
 
     // -------------------------------------------------------------------------
@@ -366,7 +372,7 @@ public final class PropertyInspectorPanel extends JPanel {
 
         // Quick edit button section
         JPanel quickSection = createSection("文字内容");
-        JButton editTextBtn = new JButton("双击或点击此处编辑文字");
+        JButton editTextBtn = new JButton("编辑文字");
         editTextBtn.setFocusPainted(false);
         editTextBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         editTextBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -414,7 +420,7 @@ public final class PropertyInspectorPanel extends JPanel {
         styleSection.add(Box.createVerticalStrut(8));
 
         // 5 styles: Normal (reset) + Bold / Italic / Underline / Strikethrough
-        JLabel styleRowLabel = new JLabel("风格（常规 / 粗体 / 斜体 / 下划线 / 删除线）");
+        JLabel styleRowLabel = new JLabel("字形");
         styleRowLabel.setFont(UiTheme.UI_FONT_SMALL);
         styleRowLabel.setForeground(UiTheme.TEXT_SECONDARY);
         styleRowLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -427,6 +433,7 @@ public final class PropertyInspectorPanel extends JPanel {
         toggleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
 
         JButton normalBtn = new JButton("常规");
+        normalBtn.setBorder(BorderFactory.createEmptyBorder(3, 1, 3, 1));
         normalBtn.setFont(UiTheme.UI_FONT_SMALL);
         normalBtn.setMargin(new java.awt.Insets(2, 2, 2, 2));
         normalBtn.setToolTipText("重置为常规风格");
@@ -731,7 +738,7 @@ public final class PropertyInspectorPanel extends JPanel {
         titleLbl.setForeground(UiTheme.TEXT_PRIMARY);
         titleLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
         section.add(titleLbl);
-        section.add(Box.createVerticalStrut(7));
+        section.add(Box.createVerticalStrut(10));
         return section;
     }
 

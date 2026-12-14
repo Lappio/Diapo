@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Java 25](https://img.shields.io/badge/Java-25-2563EB.svg)](https://openjdk.org/)
 [![Runtime Deps: 0](https://img.shields.io/badge/Runtime%20Dependencies-0-0EA5E9.svg)](./pom.xml)
-[![Tests: 62 Passing](https://img.shields.io/badge/JUnit%205-62%20Passing-16A34A.svg)](#development--testing)
+[![Tests: 67 Passing](https://img.shields.io/badge/JUnit%205-67%20Passing-16A34A.svg)](#development--testing)
 [![Co-Created with Antigravity](https://img.shields.io/badge/Co--Created%20with-Antigravity-6366F1.svg)](#co-creation--credits)
 
 *Create, edit, save, export, and present rich multi-slide decks on any machine with JDK 25 — no external GUI frameworks or runtime libraries required.*
@@ -105,6 +105,14 @@ flowchart TD
 
 ## Core Features
 
+### Start screen
+
+Launch without a file to create a blank deck, browse seven editable templates or open a recent `.ssp` file. Use the star to keep favorites and **Ctrl+F** (**⌘F** on macOS) to search by name or folder. Removing a recent item only removes the shortcut. History is local to `~/.slideshow/recent.properties`.
+
+Select **开始** on the editor toolbar to return home. **返回编辑** resumes the current deck with its undo history intact. Passing a file on the command line opens it directly.
+
+![SlideShow start screen](./assets/start-screen.png)
+
 ### Slide Authoring & Layout
 - **Recovery**: Every 30 seconds, changes (including unfinished inline text) are saved to a separate recovery copy under `~/.slideshow/recovery/`. Your original file is untouched. After an interruption, start without a file argument, choose Restore (恢复), then Save As. Saving or explicitly discarding the changes retires the copy.
 - **Multi-selection**: Drag from empty space to select intersecting elements. Move, nudge, copy, paste or delete the selection in one undoable step. Images travel with the clipboard across decks.
@@ -129,7 +137,7 @@ Copy and paste this prompt directly to **Antigravity**, **Claude Code**, or **Co
 
 ```text
 Please install and set up SlideShow from https://github.com/Lappio/SlideShow on my machine:
-1. Clone the repo (or update it if it already exists), verify JDK 25 and Maven 3.9+ are available, build the executable JAR, and run `mvn test` to confirm all 62 JUnit 5 tests pass.
+1. Clone the repo (or update it if it already exists), verify JDK 25 and Maven 3.9+ are available, build the executable JAR, and run `mvn test` to confirm all 67 JUnit 5 tests pass.
 2. Preview any local environment or configuration changes first and ask for my confirmation before modifying global system settings.
 3. Launch the built JAR with `samples/demo.ssp` (or show me the exact command to run it) once verified.
 ```
@@ -141,7 +149,7 @@ Please install and set up SlideShow from https://github.com/Lappio/SlideShow on 
 3. Launch directly:
 
 ```bash
-# Start with a new blank presentation
+# Show the start screen
 java -jar slideshow-1.0.0.jar
 
 # Or open the 3-slide sample deck
@@ -156,13 +164,16 @@ java -jar slideshow-1.0.0.jar demo.ssp
 git clone https://github.com/Lappio/SlideShow.git
 cd SlideShow
 
-# Run all 62 JUnit 5 unit & integration tests
+# Run all 67 JUnit 5 unit & integration tests
 mvn test
 
 # Package standalone executable JAR -> target/slideshow-1.0.0.jar
 mvn package
 
-# Launch with the built-in 3-slide demo presentation
+# Start screen and template gallery
+java -jar target/slideshow-1.0.0.jar
+
+# Or open the 3-slide demo directly
 java -jar target/slideshow-1.0.0.jar samples/demo.ssp
 ```
 
@@ -226,11 +237,12 @@ deck.ssp (ZIP)
 
 ## Development & Testing
 
-Run the complete automated JUnit 5 suite (`mvn test` — **62 tests across 11 test classes**):
+Run the complete automated JUnit 5 suite (`mvn test` — **67 tests across 12 test classes**):
 
 | Test Suite | Tests | Coverage |
 | :--- | :---: | :--- |
 | `ModelGeometryTest` | 14 | `ViewportTransform` round-trips, screen-space line hit tolerance, reverse-drag resize, aspect locks, copy semantics, last-slide guard |
+| `StartScreenTest` | 5 | Template round-trips, recent files, favorites, search, recovery and resuming edits |
 | `EditorStabilityTest` | 8 | Queued saves, loading during edits, recovery, media transfer, ZIP limits and PNG conflicts |
 | `CommandHistoryTest` | 9 | Group edits, snapping, undo/redo, monotonic state-ID dirty branching, async `markSaved(oldStateId)`, drag cancellation |
 | `SspSecurityTest` | 6 | Corrupt ZIP, XXE/DTD rejection, path traversal (`../`), ZIP bomb limits, invalid version/bounds, missing media placeholder |
@@ -249,7 +261,7 @@ SlideShow/
 ├── pom.xml                         # Maven build (JDK 25, JUnit 5 test-only, executable JAR)
 ├── LICENSE                         # MIT License
 ├── README.md / README_ZH.md        # Bilingual documentation
-├── assets/banner.jpg               # Project hero banner
+├── assets/                         # Project banner and UI screenshots
 ├── samples/demo.ssp                # Built-in 3-slide showcase deck
 └── src/
     ├── main/java/com/slideshow/
@@ -262,7 +274,7 @@ SlideShow/
     │   ├── controller/             # AppController & CanvasTool state machine
     │   ├── io/                     # SspZipXmlStorage & PngExporter
     │   └── view/                   # Swing 3-pane editor & FullScreenPlayerFrame
-    └── test/java/com/slideshow/    # 11 JUnit 5 test classes (62 tests)
+    └── test/java/com/slideshow/    # 12 JUnit 5 test classes (67 tests)
 ```
 
 ---
