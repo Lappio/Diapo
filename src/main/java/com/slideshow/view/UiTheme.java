@@ -27,25 +27,25 @@ import javax.swing.border.Border;
  * and DPI-independent Java2D vector icons for the SlideShow desktop UI.
  */
 public final class UiTheme {
-    public static final Color CANVAS_BG = new Color(0xE2, 0xE8, 0xF0);
-    public static final Color PANEL_BG = new Color(0xF8, 0xFA, 0xFC);
+    public static final Color CANVAS_BG = new Color(0xECEEF1);
+    public static final Color PANEL_BG = new Color(0xFAFAFB);
     public static final Color SURFACE_BG = Color.WHITE;
     public static final Color TOOLBAR_BG = Color.WHITE;
-    public static final Color STATUS_BG = new Color(0xF1, 0xF5, 0xF9);
+    public static final Color STATUS_BG = Color.WHITE;
 
-    public static final Color BORDER_COLOR = new Color(0xCB, 0xD5, 0xE1);
-    public static final Color BORDER_SUBTLE = new Color(0xE2, 0xE8, 0xF0);
+    public static final Color BORDER_COLOR = new Color(0xDADCE1);
+    public static final Color BORDER_SUBTLE = new Color(0xE8E9ED);
 
-    public static final Color ACCENT = new Color(0x25, 0x63, 0xEB);
-    public static final Color ACCENT_HOVER = new Color(0x1D, 0x4E, 0xD8);
-    public static final Color ACCENT_LIGHT = new Color(0xDB, 0xEA, 0xFE);
-    public static final Color ACCENT_BORDER = new Color(0x93, 0xC5, 0xFD);
+    public static final Color ACCENT = new Color(0xC54124);
+    public static final Color ACCENT_HOVER = new Color(0xAA331B);
+    public static final Color ACCENT_LIGHT = new Color(0xFDEAE4);
+    public static final Color ACCENT_BORDER = new Color(0xF7B6A4);
 
-    public static final Color TEXT_PRIMARY = new Color(0x0F, 0x17, 0x2A);
-    public static final Color TEXT_SECONDARY = new Color(0x47, 0x55, 0x69);
-    public static final Color TEXT_MUTED = new Color(0x64, 0x74, 0x8B);
-    public static final Color DANGER = new Color(0xDC, 0x26, 0x26);
-    public static final Color ICON_COLOR = new Color(0x33, 0x41, 0x55);
+    public static final Color TEXT_PRIMARY = new Color(0x24252B);
+    public static final Color TEXT_SECONDARY = new Color(0x52565F);
+    public static final Color TEXT_MUTED = new Color(0x6D727D);
+    public static final Color DANGER = new Color(0xC32D29);
+    public static final Color ICON_COLOR = new Color(0x41454F);
 
     public static final Color[] QUICK_PALETTE = {
             Color.WHITE,
@@ -67,12 +67,24 @@ public final class UiTheme {
     };
 
     public static final String UI_FONT_FAMILY = resolveUiFontFamily();
-    public static final Font UI_FONT = new Font(UI_FONT_FAMILY, Font.PLAIN, 12);
-    public static final Font UI_FONT_BOLD = new Font(UI_FONT_FAMILY, Font.BOLD, 12);
-    public static final Font UI_FONT_SMALL = new Font(UI_FONT_FAMILY, Font.PLAIN, 11);
-    public static final Font UI_FONT_SECTION = new Font(UI_FONT_FAMILY, Font.BOLD, 12);
+    public static final Font UI_FONT = new Font(UI_FONT_FAMILY, Font.PLAIN, 13);
+    public static final Font UI_FONT_BOLD = new Font(UI_FONT_FAMILY, Font.BOLD, 13);
+    public static final Font UI_FONT_SMALL = new Font(UI_FONT_FAMILY, Font.PLAIN, 12);
+    public static final Font UI_FONT_SECTION = new Font(UI_FONT_FAMILY, Font.BOLD, 13);
 
     public enum IconKind {
+        LOGO,
+        HOME,
+        PLUS,
+        CLOCK,
+        STAR,
+        SAVED,
+        SEARCH,
+        BACK,
+        NEXT,
+        DOWN,
+        HELP,
+        MORE,
         NEW_FILE,
         OPEN_FILE,
         SAVE_FILE,
@@ -125,7 +137,7 @@ public final class UiTheme {
     public static Border createSectionBorder(String title) {
         return BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_SUBTLE),
-                BorderFactory.createEmptyBorder(8, 10, 10, 10));
+                BorderFactory.createEmptyBorder(13, 14, 14, 14));
     }
 
     public static String toHexString(Color color) {
@@ -235,6 +247,81 @@ public final class UiTheme {
 
         private void paintVector(Graphics2D g2, Color drawColor) {
             switch (kind) {
+                case LOGO -> {
+                    g2.setColor(new Color(0xFFAD72));
+                    g2.fill(new RoundRectangle2D.Double(4, 1, 12, 10, 2.5, 2.5));
+                    g2.setColor(new Color(0xF36438));
+                    g2.fill(new RoundRectangle2D.Double(2, 3, 12, 10, 2.5, 2.5));
+                    g2.setColor(ACCENT);
+                    g2.fill(new RoundRectangle2D.Double(0, 5, 12, 10, 2.5, 2.5));
+                    g2.setColor(Color.WHITE);
+                    g2.fillPolygon(new int[] { 5, 9, 5 }, new int[] { 7, 10, 13 }, 3);
+                }
+                case HOME -> {
+                    Path2D roof = new Path2D.Double();
+                    roof.moveTo(2, 7);
+                    roof.lineTo(8, 1.8);
+                    roof.lineTo(14, 7);
+                    roof.lineTo(14, 14);
+                    roof.lineTo(10, 14);
+                    roof.lineTo(10, 9.5);
+                    roof.lineTo(6, 9.5);
+                    roof.lineTo(6, 14);
+                    roof.lineTo(2, 14);
+                    roof.closePath();
+                    g2.draw(roof);
+                }
+                case PLUS -> {
+                    g2.drawLine(8, 2, 8, 14);
+                    g2.drawLine(2, 8, 14, 8);
+                }
+                case CLOCK -> {
+                    g2.draw(new Ellipse2D.Double(1.5, 1.5, 13, 13));
+                    g2.drawLine(8, 4, 8, 8);
+                    g2.drawLine(8, 8, 11, 10);
+                }
+                case STAR, SAVED -> {
+                    Path2D star = new Path2D.Double();
+                    star.moveTo(8, 1);
+                    for (int i = 1; i < 10; i++) {
+                        double angle = i * Math.PI / 5;
+                        double radius = i % 2 == 0 ? 7 : 3.6;
+                        star.lineTo(8 + radius * Math.sin(angle), 8 - radius * Math.cos(angle));
+                    }
+                    star.closePath();
+                    if (kind == IconKind.SAVED) {
+                        g2.fill(star);
+                    } else {
+                        g2.draw(star);
+                    }
+                }
+                case SEARCH -> {
+                    g2.draw(new Ellipse2D.Double(1.8, 1.8, 9.8, 9.8));
+                    g2.drawLine(10, 10, 14, 14);
+                }
+                case BACK -> {
+                    g2.drawLine(2, 8, 14, 8);
+                    g2.drawLine(2, 8, 7, 3);
+                    g2.drawLine(2, 8, 7, 13);
+                }
+                case DOWN -> {
+                    g2.drawLine(3, 6, 8, 11);
+                    g2.drawLine(8, 11, 13, 6);
+                }
+                case NEXT -> {
+                    g2.drawLine(6, 3, 11, 8);
+                    g2.drawLine(11, 8, 6, 13);
+                }
+                case HELP -> {
+                    g2.draw(new Ellipse2D.Double(1.5, 1.5, 13, 13));
+                    g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
+                    g2.drawString("?", 5, 12);
+                }
+                case MORE -> {
+                    for (int x = 2; x <= 12; x += 5) {
+                        g2.fill(new Ellipse2D.Double(x, 7, 2.2, 2.2));
+                    }
+                }
                 case NEW_FILE -> {
                     Path2D doc = new Path2D.Double();
                     doc.moveTo(3, 1.5);

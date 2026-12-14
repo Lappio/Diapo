@@ -18,7 +18,7 @@ Run these commands from the repository root with JDK 25 and Maven 3.9+. Check `m
 - `mvn test` runs the JUnit 5 suite.
 - `mvn -Dtest=CommandHistoryTest test` runs one test class.
 - `mvn package` compiles, tests, and builds the executable JAR in `target/`.
-- `java -jar target/slideshow-1.0.0.jar samples/demo.ssp` opens the demo. Omit the file argument to start a blank deck.
+- `java -jar target/slideshow-1.0.0.jar samples/demo.ssp` opens the demo. Omit the file argument to open the start screen.
 
 ## Coding Style and Naming
 
