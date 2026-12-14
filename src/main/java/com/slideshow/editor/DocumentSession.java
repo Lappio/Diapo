@@ -1,16 +1,23 @@
 package com.slideshow.editor;
 
+import com.slideshow.command.AddElementCommand;
+import com.slideshow.command.Command;
 import com.slideshow.command.CommandManager;
+import com.slideshow.command.DeleteElementCommand;
 import com.slideshow.command.GroupCommand;
 import com.slideshow.command.MoveElementCommand;
+import com.slideshow.geometry.Alignment;
 import com.slideshow.model.Presentation;
 import com.slideshow.model.PresentationListener;
 import com.slideshow.model.Slide;
 import com.slideshow.model.SlideElement;
+import java.awt.geom.Rectangle2D;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 /**
  * Aggregates the active {@link Presentation}, file path, {@link CommandManager},
@@ -25,16 +32,6 @@ public final class DocumentSession implements AutoCloseable {
     private final List<SessionListener> listeners = new CopyOnWriteArrayList<>();
 
     private final PresentationListener selectionSyncListener = new PresentationListener() {
-        @Override
-        public void onSlideRemoved(Presentation p, Slide slide, int oldIndex) {
-            selectionModel.clampToPresentation(p);
-        }
-
-        @Override
-        public void onElementRemoved(Presentation p, Slide slide, SlideElement element, int oldIndex) {
-            selectionModel.clampToPresentation(p);
-        }
-
         @Override
         public void onPresentationChanged(Presentation p) {
             selectionModel.clampToPresentation(p);
@@ -92,12 +89,52 @@ public final class DocumentSession implements AutoCloseable {
         return selectionModel.selectedOn(getCurrentSlide());
     }
 
-    public void moveSelection(double dx, double dy) {
+    public int pasteSelection() {
+        List<SlideElement> pasted = clipboardModel.pasteInto(presentation.getMediaStore());
+        if (!pasted.isEmpty()) {
+            Slide slide = getCurrentSlide();
+            executeEdits(pasted.stream().map(e -> new AddElementCommand(presentation, slide, e)).toList());
+            selectionModel.selectIds(pasted.stream().map(SlideElement::getId).collect(Collectors.toSet()));
+        }
+        return pasted.size();
+    }
+
+    public int deleteSelection() {
         Slide slide = getCurrentSlide();
         List<SlideElement> selected = selectionModel.selectedOn(slide);
-        if (!selected.isEmpty() && (dx != 0 || dy != 0)) {
-            commandManager.execute(new GroupCommand(selected.stream()
-                    .map(e -> new MoveElementCommand(presentation, slide, e, dx, dy)).toList()));
+        executeEdits(selected.stream().map(e -> new DeleteElementCommand(presentation, slide, e)).toList());
+        return selected.size();
+    }
+
+    public void moveSelection(double dx, double dy) {
+        if (dx != 0 || dy != 0) {
+            Slide slide = getCurrentSlide();
+            executeEdits(selectionModel.selectedOn(slide).stream()
+                    .map(e -> new MoveElementCommand(presentation, slide, e, dx, dy)).toList());
+        }
+    }
+
+    public void alignSelection(Alignment alignment) {
+        Slide slide = getCurrentSlide();
+        List<SlideElement> elements = selectionModel.selectedOn(slide);
+        if (elements.size() < 2) {
+            return;
+        }
+        Rectangle2D group = Alignment.bounds(elements);
+        List<MoveElementCommand> moves = new ArrayList<>();
+        for (SlideElement element : elements) {
+            double delta = alignment.offset(group, element);
+            if (delta != 0) {
+                moves.add(new MoveElementCommand(presentation, slide, element,
+                        alignment.horizontal() ? delta : 0, alignment.horizontal() ? 0 : delta));
+            }
+        }
+        executeEdits(moves);
+    }
+
+    private void executeEdits(List<? extends Command> edits) {
+        if (!edits.isEmpty()) {
+            commandManager.execute(edits.size() == 1 ? edits.getFirst() : new GroupCommand(presentation, edits));
         }
     }
 

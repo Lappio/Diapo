@@ -1,5 +1,6 @@
 package com.slideshow;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -132,6 +133,42 @@ class TextLayoutRenderTest {
                     countNonWhitePixels(canvas, 20, 20, 300, 90) > 40,
                     "Styled text should render visible pixels for alignment " + alignment);
         }
+    }
+
+    @Test
+    void cachedTextMatchesFreshLayoutAfterMoveResizeRestyleAndZoom() {
+        var element = new TextElement(4, 6, 120, 36, "换行测试\r\n\r第二段 Sample text", TextStyle.defaultStyle());
+        pixels(renderer, element, 1);
+        element.translate(22.5, 10);
+        assertFreshLayout(element, 1);
+        element.setBounds(26.5, 16, 120, 170);
+        assertFreshLayout(element, 1);
+        element.setBounds(26.5, 16, 200, 170);
+        assertFreshLayout(element, 1);
+        element.setTextStyle(element.getTextStyle().withColor(Color.BLUE).withBold(true)
+                .withAlignment(TextStyle.TextAlignment.RIGHT));
+        assertFreshLayout(element, 1);
+        element.setText("新内容 New text");
+        assertFreshLayout(element, 1);
+        assertFreshLayout(element, 1.5);
+        element.setText("超长段落 long text\n".repeat(200));
+        assertFreshLayout(element, 1.5);
+    }
+
+    private void assertFreshLayout(TextElement element, double scale) {
+        assertArrayEquals(pixels(new TextRenderer(), element, scale), pixels(renderer, element, scale));
+    }
+
+    private static int[] pixels(TextRenderer renderer, TextElement element, double scale) {
+        BufferedImage image = createWhiteCanvas(360, 300);
+        Graphics2D g = image.createGraphics();
+        try {
+            g.scale(scale, scale);
+            renderer.renderText(g, element);
+        } finally {
+            g.dispose();
+        }
+        return image.getRGB(0, 0, 360, 300, null, 0, 360);
     }
 
     @Test

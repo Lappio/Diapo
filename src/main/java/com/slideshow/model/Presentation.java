@@ -2,7 +2,10 @@ package com.slideshow.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +26,7 @@ public final class Presentation {
     private final List<Slide> slides = new ArrayList<>();
     private final MediaStore mediaStore;
     private final List<PresentationListener> listeners = new CopyOnWriteArrayList<>();
+    private Map<Slide, Set<PresentationListener>> pendingRefreshes;
 
     public Presentation() {
         this(DEFAULT_TITLE);
@@ -212,6 +216,39 @@ public final class Presentation {
             listener.onElementRemoved(this, slide, removed, index);
         }
         return removed;
+    }
+
+    /**
+     * Element listeners still receive individual edits in order. Listeners relying on
+     * the default slide-level callbacks refresh once after the outer edit or rollback.
+     */
+    public void batchElementChanges(Runnable edit) {
+        if (pendingRefreshes != null) {
+            edit.run();
+            return;
+        }
+        var pending = new LinkedHashMap<Slide, Set<PresentationListener>>();
+        pendingRefreshes = pending;
+        try {
+            edit.run();
+        } finally {
+            pendingRefreshes = null;
+            pending.forEach((slide, observers) -> {
+                for (PresentationListener observer : observers) {
+                    if (listeners.contains(observer)) {
+                        observer.onSlideChanged(this, slide);
+                    }
+                }
+            });
+        }
+    }
+
+    void forwardElementChange(PresentationListener listener, Slide slide) {
+        if (pendingRefreshes == null) {
+            listener.onSlideChanged(this, slide);
+        } else {
+            pendingRefreshes.computeIfAbsent(slide, key -> new LinkedHashSet<>()).add(listener);
+        }
     }
 
     public void notifySlideChanged(Slide slide) {

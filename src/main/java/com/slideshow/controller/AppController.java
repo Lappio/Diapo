@@ -3,10 +3,7 @@ package com.slideshow.controller;
 import com.slideshow.command.AddElementCommand;
 import com.slideshow.command.AddSlideCommand;
 import com.slideshow.command.ChangeZOrderCommand;
-import com.slideshow.command.DeleteElementCommand;
 import com.slideshow.command.DeleteSlideCommand;
-import com.slideshow.command.GroupCommand;
-import com.slideshow.command.MoveElementCommand;
 import com.slideshow.command.ReorderSlideCommand;
 import com.slideshow.command.ResizeElementCommand;
 import com.slideshow.command.UpdateShapeStyleCommand;
@@ -43,7 +40,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -52,7 +48,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import javax.swing.JColorChooser;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -782,29 +777,19 @@ public final class AppController {
     public void pasteElement() {
         commitInlineEditIfActive();
         cancelActiveDragCallback.run();
-        Presentation p = session.getPresentation();
-        List<SlideElement> pasted = session.getClipboardModel().pasteInto(p.getMediaStore());
-        if (pasted.isEmpty()) {
-            return;
+        int count = session.pasteSelection();
+        if (count > 0) {
+            switchToSelectTool();
+            publishStatus("已粘贴 " + count + " 个元素");
         }
-        Slide slide = session.getCurrentSlide();
-        session.getCommandManager().execute(new GroupCommand(pasted.stream()
-                .map(e -> new AddElementCommand(p, slide, e)).toList()));
-        session.getSelectionModel().selectIds(pasted.stream().map(SlideElement::getId).collect(Collectors.toSet()));
-        switchToSelectTool();
-        publishStatus("已粘贴 " + pasted.size() + " 个元素");
     }
 
     public void deleteSelectedElement() {
         cancelActiveDragCallback.run();
-        List<SlideElement> selected = session.selection();
-        if (selected.isEmpty()) {
-            return;
+        int count = session.deleteSelection();
+        if (count > 0) {
+            publishStatus("已删除 " + count + " 个元素");
         }
-        Slide slide = session.getCurrentSlide();
-        session.getCommandManager().execute(new GroupCommand(selected.stream()
-                .map(e -> new DeleteElementCommand(session.getPresentation(), slide, e)).toList()));
-        publishStatus("已删除 " + selected.size() + " 个元素");
     }
 
     public void nudgeSelectedElement(double dx, double dy) {
@@ -813,22 +798,7 @@ public final class AppController {
     }
 
     public void alignSelection(Alignment alignment) {
-        List<SlideElement> elements = session.selection();
-        if (elements.size() < 2) {
-            return;
-        }
-        Rectangle2D group = Alignment.bounds(elements);
-        List<MoveElementCommand> moves = new ArrayList<>();
-        for (SlideElement element : elements) {
-            double delta = alignment.offset(group, element);
-            if (delta != 0) {
-                moves.add(new MoveElementCommand(session.getPresentation(), session.getCurrentSlide(), element,
-                        alignment.horizontal() ? delta : 0, alignment.horizontal() ? 0 : delta));
-            }
-        }
-        if (!moves.isEmpty()) {
-            session.getCommandManager().execute(new GroupCommand(moves));
-        }
+        session.alignSelection(alignment);
     }
 
     public void changeSelectedZOrder(ChangeZOrderCommand.Operation operation) {

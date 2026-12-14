@@ -3,11 +3,11 @@ package com.slideshow.view;
 import com.slideshow.controller.AppController;
 import com.slideshow.editor.DocumentSession;
 import com.slideshow.editor.SelectionListener;
-import com.slideshow.editor.SelectionModel;
 import com.slideshow.editor.SessionListener;
 import com.slideshow.model.Presentation;
 import com.slideshow.model.PresentationListener;
 import com.slideshow.model.Slide;
+import com.slideshow.render.RenderCache;
 import com.slideshow.render.RenderContext;
 import com.slideshow.render.SlideRenderer;
 import java.awt.BasicStroke;
@@ -23,8 +23,6 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
@@ -52,7 +50,8 @@ public final class SlideListPanel extends JPanel {
     private final AppController controller;
     private final DocumentSession session;
     private final SlideRenderer slideRenderer = new SlideRenderer();
-    private final Map<String, BufferedImage> thumbnailCache = new HashMap<>();
+    // Each 2x ARGB preview is ~204 KiB. Keep less than 10 MiB of thumbnail pixels.
+    private final RenderCache<Slide, BufferedImage> thumbnailCache = new RenderCache<>(48);
 
     private final DefaultListModel<Slide> listModel = new DefaultListModel<>();
     private final JList<Slide> slideList;
@@ -65,30 +64,37 @@ public final class SlideListPanel extends JPanel {
     private final PresentationListener presentationListener = new PresentationListener() {
         @Override
         public void onSlideAdded(Presentation p, Slide slide, int index) {
-            thumbnailCache.remove(slide.getId());
-            rebuildSlideList();
+            updateList(() -> listModel.add(index, slide));
         }
 
         @Override
         public void onSlideRemoved(Presentation p, Slide slide, int oldIndex) {
-            thumbnailCache.remove(slide.getId());
-            rebuildSlideList();
+            thumbnailCache.invalidate(slide);
+            updateList(() -> listModel.remove(oldIndex));
         }
 
         @Override
         public void onSlideMoved(Presentation p, Slide slide, int oldIndex, int newIndex) {
-            rebuildSlideList();
+            updateList(() -> {
+                listModel.remove(oldIndex);
+                listModel.add(newIndex, slide);
+            });
         }
 
         @Override
         public void onSlideChanged(Presentation p, Slide slide) {
-            thumbnailCache.remove(slide.getId());
-            slideList.repaint();
+            thumbnailCache.invalidate(slide);
+            int first = slideList.getFirstVisibleIndex();
+            int last = slideList.getLastVisibleIndex();
+            for (int row = first; row >= 0 && row <= last; row++) {
+                if (listModel.get(row) == slide) {
+                    slideList.repaint(slideList.getCellBounds(row, row));
+                }
+            }
         }
 
         @Override
         public void onPresentationChanged(Presentation p) {
-            thumbnailCache.clear();
             rebuildSlideList();
         }
     };
@@ -98,18 +104,12 @@ public final class SlideListPanel extends JPanel {
         public void onSlideSelected(int slideIndex) {
             syncListSelection(slideIndex);
         }
-
-        @Override
-        public void onSelectionChanged() {
-            syncListSelection(session.getSelectionModel().getCurrentSlideIndex());
-        }
     };
 
     private final SessionListener sessionListener = new SessionListener() {
         @Override
         public void onPresentationReplaced(DocumentSession s, Presentation oldP, Presentation newP) {
             attachPresentationListener(newP);
-            thumbnailCache.clear();
             rebuildSlideList();
         }
     };
@@ -178,8 +178,11 @@ public final class SlideListPanel extends JPanel {
                 }
                 int idx = slideList.locationToIndex(e.getPoint());
                 if (idx >= 0 && idx < listModel.size()) {
-                    slideList.setSelectedIndex(idx);
-                    controller.selectSlide(idx);
+                    if (idx == slideList.getSelectedIndex()) {
+                        controller.selectSlide(idx);
+                    } else {
+                        slideList.setSelectedIndex(idx);
+                    }
                 }
                 contextMenu.show(slideList, e.getX(), e.getY());
             }
@@ -245,23 +248,24 @@ public final class SlideListPanel extends JPanel {
     }
 
     private void rebuildSlideList() {
-        Presentation presentation = session.getPresentation();
+        thumbnailCache.clear();
+        updateList(() -> {
+            listModel.clear();
+            listModel.addAll(session.getPresentation().getSlides());
+        });
+    }
+
+    private void updateList(Runnable change) {
+        // JList adjusts selection during inserts and removals. Never send those
+        // intermediate indices back to the controller as user navigation.
         updatingSelection = true;
         try {
-            listModel.clear();
-            for (Slide slide : presentation.getSlides()) {
-                listModel.addElement(slide);
-            }
-            headerCountLabel.setText(presentation.getSlideCount() + " 页");
-            int idx = Math.max(0, Math.min(session.getSelectionModel().getCurrentSlideIndex(), listModel.size() - 1));
-            if (idx >= 0 && idx < listModel.size()) {
-                slideList.setSelectedIndex(idx);
-                slideList.ensureIndexIsVisible(idx);
-            }
+            change.run();
+            headerCountLabel.setText(listModel.size() + " 页");
         } finally {
             updatingSelection = false;
         }
-        slideList.repaint();
+        syncListSelection(session.getSelectionModel().getCurrentSlideIndex());
     }
 
     private void syncListSelection(int slideIndex) {
@@ -281,10 +285,10 @@ public final class SlideListPanel extends JPanel {
     }
 
     private BufferedImage getOrRenderThumbnail(Slide slide) {
-        return thumbnailCache.computeIfAbsent(slide.getId(), id -> {
+        return thumbnailCache.get(slide, target -> {
             RenderContext ctx = RenderContext.forPresentation(
                     session.getPresentation(), RenderContext.RenderMode.THUMBNAIL);
-            return slideRenderer.renderToImage(slide, ctx, THUMB_WIDTH * 2, THUMB_HEIGHT * 2);
+            return slideRenderer.renderToImage(target, ctx, THUMB_WIDTH * 2, THUMB_HEIGHT * 2);
         });
     }
 

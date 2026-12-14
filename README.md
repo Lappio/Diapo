@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Java 25](https://img.shields.io/badge/Java-25-2563EB.svg)](https://openjdk.org/)
 [![Runtime Deps: 0](https://img.shields.io/badge/Runtime%20Dependencies-0-0EA5E9.svg)](./pom.xml)
-[![Tests: 67 Passing](https://img.shields.io/badge/JUnit%205-67%20Passing-16A34A.svg)](#development--testing)
+[![Tests: 72 Passing](https://img.shields.io/badge/JUnit%205-72%20Passing-16A34A.svg)](#development--testing)
 [![Co-Created with Antigravity](https://img.shields.io/badge/Co--Created%20with-Antigravity-6366F1.svg)](#co-creation--credits)
 
 *Create, edit, save, export, and present rich multi-slide decks on any machine with JDK 25 — no external GUI frameworks or runtime libraries required.*
@@ -137,7 +137,7 @@ Copy and paste this prompt directly to **Antigravity**, **Claude Code**, or **Co
 
 ```text
 Please install and set up SlideShow from https://github.com/Lappio/SlideShow on my machine:
-1. Clone the repo (or update it if it already exists), verify JDK 25 and Maven 3.9+ are available, build the executable JAR, and run `mvn test` to confirm all 67 JUnit 5 tests pass.
+1. Clone the repo (or update it if it already exists), verify JDK 25 and Maven 3.9+ are available, build the executable JAR, and run `mvn test` to confirm all 72 JUnit 5 tests pass.
 2. Preview any local environment or configuration changes first and ask for my confirmation before modifying global system settings.
 3. Launch the built JAR with `samples/demo.ssp` (or show me the exact command to run it) once verified.
 ```
@@ -164,7 +164,7 @@ java -jar slideshow-1.0.0.jar demo.ssp
 git clone https://github.com/Lappio/SlideShow.git
 cd SlideShow
 
-# Run all 67 JUnit 5 unit & integration tests
+# Run all 72 JUnit 5 unit & integration tests
 mvn test
 
 # Package standalone executable JAR -> target/slideshow-1.0.0.jar
@@ -237,21 +237,22 @@ deck.ssp (ZIP)
 
 ## Development & Testing
 
-Run the complete automated JUnit 5 suite (`mvn test` — **67 tests across 12 test classes**):
+Run the complete automated JUnit 5 suite (`mvn test` — **72 tests across 13 test classes**):
 
 | Test Suite | Tests | Coverage |
 | :--- | :---: | :--- |
 | `ModelGeometryTest` | 14 | `ViewportTransform` round-trips, screen-space line hit tolerance, reverse-drag resize, aspect locks, copy semantics, last-slide guard |
 | `StartScreenTest` | 5 | Template round-trips, recent files, favorites, search, recovery and resuming edits |
 | `EditorStabilityTest` | 8 | Queued saves, loading during edits, recovery, media transfer, ZIP limits and PNG conflicts |
-| `CommandHistoryTest` | 9 | Group edits, snapping, undo/redo, monotonic state-ID dirty branching, async `markSaved(oldStateId)`, drag cancellation |
+| `CommandHistoryTest` | 11 | Batched edits and rollback, snapping, undo/redo, monotonic state-ID dirty branching, async `markSaved(oldStateId)`, drag cancellation |
 | `SspSecurityTest` | 6 | Corrupt ZIP, XXE/DTD rejection, path traversal (`../`), ZIP bomb limits, invalid version/bounds, missing media placeholder |
-| `TextLayoutRenderTest` | 6 | CJK/Latin wrapping, empty/long text, multi-line `\n`, 5 text styles, missing font fallback |
+| `TextLayoutRenderTest` | 7 | Layout reuse across edits and zoom, CJK/Latin wrapping, empty/long text, multi-line `\n`, 5 text styles, missing font fallback |
 | `FullScreenPlayerTest` | 4 | Index clamping, black-stage letterboxing, live EDT navigation, `samples/demo.ssp` zero-warning load |
 | `MediaStoreLifecycleTest` | 4 | SHA-256 deduplication, undo asset retention, referenced-only GC, max pixel guard |
+| `RenderCacheTest` | 1 | Cache hits, least-recently-used eviction and invalidation |
 | `RenderConsistencyTest` | 3 | Unified `SlideRenderer` output across thumbnail, edit, fullscreen, and export modes |
 | `SspStorageTest` | 3 | Multi-slide `.ssp` round-trip fidelity, atomic overwrite safety, orphan media pruning |
-| `UiIntegrationTest` | 3 | `AppController` flows, 3-pane layout & inspector switching, inline edit shortcut isolation, sidebar layout bounds |
+| `UiIntegrationTest` | 4 | `AppController` flows, 3-pane layout & inspector switching, inline edit shortcut isolation, sidebar layout bounds and incremental updates |
 | `PngExportTest` | 2 | Single-slide & multi-slide PNG export dimensions and content verification |
 
 ### Project Structure
@@ -274,7 +275,7 @@ SlideShow/
     │   ├── controller/             # AppController & CanvasTool state machine
     │   ├── io/                     # SspZipXmlStorage & PngExporter
     │   └── view/                   # Swing 3-pane editor & FullScreenPlayerFrame
-    └── test/java/com/slideshow/    # 12 JUnit 5 test classes (67 tests)
+    └── test/java/com/slideshow/    # 13 JUnit 5 test classes (72 tests)
 ```
 
 ---
