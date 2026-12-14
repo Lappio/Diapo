@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Java 25](https://img.shields.io/badge/Java-25-2563EB.svg)](https://openjdk.org/)
 [![Runtime Deps: 0](https://img.shields.io/badge/运行时依赖-0-0EA5E9.svg)](./pom.xml)
-[![Tests: 67 Passing](https://img.shields.io/badge/JUnit%205-67%20通过-16A34A.svg)](#开发与测试)
+[![Tests: 72 Passing](https://img.shields.io/badge/JUnit%205-72%20通过-16A34A.svg)](#开发与测试)
 [![Co-Created with Antigravity](https://img.shields.io/badge/Co--Created%20with-Antigravity-6366F1.svg)](#共创与致谢)
 
 *无需任何第三方 GUI 框架或外部运行时库，只要安装 JDK 25 即可创作、编辑、保存、导出并全屏放映多页演示文稿。*
@@ -137,7 +137,7 @@ flowchart TD
 
 ```text
 请帮我从 https://github.com/Lappio/SlideShow 安装并运行 SlideShow：
-1. 克隆仓库（如已存在则拉取更新），确认本机已安装 JDK 25 与 Maven 3.9+，运行 `mvn test` 验证全部 67 项 JUnit 5 测试通过并执行 `mvn package` 打包可执行 JAR；
+1. 克隆仓库（如已存在则拉取更新），确认本机已安装 JDK 25 与 Maven 3.9+，运行 `mvn test` 验证全部 72 项 JUnit 5 测试通过并执行 `mvn package` 打包可执行 JAR；
 2. 修改任何本机全局环境或配置前，先向我展示变更预览并征得确认；
 3. 构建验证完成后，使用自带示例 `samples/demo.ssp` 启动程序或给出直接运行命令。
 ```
@@ -164,7 +164,7 @@ java -jar slideshow-1.0.0.jar demo.ssp
 git clone https://github.com/Lappio/SlideShow.git
 cd SlideShow
 
-# 运行全部 67 项 JUnit 5 自动化测试
+# 运行全部 72 项 JUnit 5 自动化测试
 mvn test
 
 # 打包独立可执行 JAR -> target/slideshow-1.0.0.jar
@@ -237,21 +237,22 @@ deck.ssp (ZIP)
 
 ## 开发与测试
 
-执行 `mvn test` 可一键运行 **12 个 JUnit 5 测试类、共 67 项自动化测试**：
+执行 `mvn test` 可一键运行 **13 个 JUnit 5 测试类、共 72 项自动化测试**：
 
 | 测试类 | 用例数 | 覆盖重点 |
 | :--- | :---: | :--- |
 | `ModelGeometryTest` | 14 | 坐标正反变换、屏幕容差直线命中、反向拖拽、比例锁定、深拷贝语义、末页保护 |
 | `StartScreenTest` | 5 | 模板读写、历史记录、收藏、搜索、文稿恢复、返回编辑 |
 | `EditorStabilityTest` | 8 | 保存队列、加载期间编辑、恢复副本、图片跨文稿粘贴、ZIP 限制与批量导出冲突 |
-| `CommandHistoryTest` | 9 | 多选与吸附、批量操作撤销/重做、状态 ID 分支脏标记、异步 `markSaved(oldStateId)`、取消拖拽 |
+| `CommandHistoryTest` | 11 | 多选与吸附、合并刷新与失败回滚、批量操作撤销/重做、状态 ID 分支脏标记、异步 `markSaved(oldStateId)`、取消拖拽 |
 | `SspSecurityTest` | 6 | 损坏 ZIP、XXE/DTD 拦截、路径穿越（`../`）、ZIP 炸弹上限、非法版本与缺失图片告警 |
-| `TextLayoutRenderTest` | 6 | 中英文折行、空/超长文本、多行 `\n`、5 种文字风格、缺失字体回退 |
+| `TextLayoutRenderTest` | 7 | 编辑与缩放后的排版缓存一致性、中英文折行、空/超长文本、多行 `\n`、5 种文字风格、缺失字体回退 |
 | `FullScreenPlayerTest` | 4 | 首尾页边界、黑底 16:9 居中渲染、实机 EDT 导航、`samples/demo.ssp` 零告警加载 |
 | `MediaStoreLifecycleTest` | 4 | SHA-256 去重、删除后撤销保留、孤儿资源回收、超大像素上限拦截 |
+| `RenderCacheTest` | 1 | 缓存命中、最久未使用项淘汰与失效处理 |
 | `RenderConsistencyTest` | 3 | 缩略图/编辑/全屏/导出统一渲染一致性验证 |
 | `SspStorageTest` | 3 | 多页 `.ssp` 往返完整性、原子覆盖保护、孤儿资源剔除 |
-| `UiIntegrationTest` | 3 | `AppController` 流程、三栏布局与属性检查器切换、内联编辑快捷键隔离、底栏不裁剪回归 |
+| `UiIntegrationTest` | 4 | `AppController` 流程、三栏布局与属性检查器切换、内联编辑快捷键隔离、底栏不裁剪、千页侧栏增量更新 |
 | `PngExportTest` | 2 | 单页与全页 PNG 高清导出尺寸与图像内容校验 |
 
 ### 目录结构
@@ -274,7 +275,7 @@ SlideShow/
     │   ├── controller/             # AppController 与 CanvasTool 状态机
     │   ├── io/                     # SspZipXmlStorage 与 PngExporter
     │   └── view/                   # Swing 三栏编辑器与 FullScreenPlayerFrame
-    └── test/java/com/slideshow/    # 12 个 JUnit 5 测试类（67 项测试）
+    └── test/java/com/slideshow/    # 13 个 JUnit 5 测试类（72 项测试）
 ```
 
 ---

@@ -45,9 +45,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import javax.swing.Action;
 import javax.swing.JComponent;
+import javax.swing.JList;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.event.ListDataEvent;
+import javax.swing.event.ListDataListener;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -230,6 +234,54 @@ class UiIntegrationTest {
             } finally {
                 frame.dispose();
                 session.close();
+            }
+        });
+    }
+
+    @Test
+    void sidebarAppliesLocalChangesAndTracksSelectionAcrossUndoAndOpen(@TempDir Path tempDir) throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "Requires non-headless AWT environment");
+        runOnEdt(() -> {
+            var original = new Presentation();
+            for (int i = 1; i < 1000; i++) {
+                original.addBlankSlide();
+            }
+            try (var session = new DocumentSession(original, null)) {
+                var controller = new AppController(session);
+                var frame = new MainFrame(controller, tempDir);
+                try {
+                    var sidebar = frame.getSlideListPanel();
+                    var scroll = (JScrollPane) ((java.awt.BorderLayout) sidebar.getLayout())
+                            .getLayoutComponent(java.awt.BorderLayout.CENTER);
+                    var list = (JList<?>) scroll.getViewport().getView();
+                    var events = new java.util.ArrayList<ListDataEvent>();
+                    list.getModel().addListDataListener(new ListDataListener() {
+                        public void intervalAdded(ListDataEvent e) { events.add(e); }
+                        public void intervalRemoved(ListDataEvent e) { events.add(e); }
+                        public void contentsChanged(ListDataEvent e) { events.add(e); }
+                    });
+                    controller.selectSlide(500);
+                    controller.addBlankSlide();
+                    assertEquals(1, events.size());
+                    assertEquals(501, events.getFirst().getIndex0());
+                    assertEquals(501, events.getFirst().getIndex1());
+                    Slide inserted = session.getCurrentSlide();
+                    assertEquals(inserted, list.getSelectedValue());
+                    controller.moveCurrentSlideUp();
+                    assertEquals(500, list.getSelectedIndex());
+                    assertEquals(inserted, list.getSelectedValue());
+                    controller.deleteCurrentSlide();
+                    assertEquals(session.getCurrentSlide(), list.getSelectedValue());
+                    controller.undo();
+                    assertEquals(inserted, list.getSelectedValue());
+                    assertTrue(events.size() <= 5);
+                    session.replacePresentation(new Presentation(), null);
+                    original.addBlankSlide();
+                    assertEquals(1, list.getModel().getSize());
+                    assertEquals(session.getCurrentSlide(), list.getSelectedValue());
+                } finally {
+                    frame.dispose();
+                }
             }
         });
     }

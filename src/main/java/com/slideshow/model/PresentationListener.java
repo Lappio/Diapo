@@ -22,15 +22,15 @@ public interface PresentationListener {
     }
 
     default void onElementAdded(Presentation presentation, Slide slide, SlideElement element, int index) {
-        onSlideChanged(presentation, slide);
+        presentation.forwardElementChange(this, slide);
     }
 
     default void onElementRemoved(Presentation presentation, Slide slide, SlideElement element, int oldIndex) {
-        onSlideChanged(presentation, slide);
+        presentation.forwardElementChange(this, slide);
     }
 
     default void onElementChanged(Presentation presentation, Slide slide, SlideElement element) {
-        onSlideChanged(presentation, slide);
+        presentation.forwardElementChange(this, slide);
     }
 
     default void onPresentationChanged(Presentation presentation) {

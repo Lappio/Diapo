@@ -15,6 +15,7 @@ import com.slideshow.command.ChangeZOrderCommand;
 import com.slideshow.command.CommandManager;
 import com.slideshow.command.DeleteElementCommand;
 import com.slideshow.command.DeleteSlideCommand;
+import com.slideshow.command.GroupCommand;
 import com.slideshow.command.MoveElementCommand;
 import com.slideshow.command.ReorderSlideCommand;
 import com.slideshow.command.ResizeElementCommand;
@@ -42,6 +43,7 @@ import com.slideshow.model.ElementFactory;
 import com.slideshow.model.ImageElement;
 import com.slideshow.model.LineElement;
 import com.slideshow.model.Presentation;
+import com.slideshow.model.PresentationListener;
 import com.slideshow.model.ShapeElement;
 import com.slideshow.model.ShapeStyle;
 import com.slideshow.model.ShapeType;
@@ -333,6 +335,65 @@ class CommandHistoryTest {
         tool.mouseReleased(host, free);
         assertEquals(428, rect.getX());
         assertEquals(247, rect.getY());
+    }
+
+    @Test
+    void groupEditsRefreshOncePerSlideButKeepDetailedElementEvents() {
+        try (var session = new DocumentSession()) {
+            var controller = new AppController(session);
+            var slide = session.getCurrentSlide();
+            var a = ElementFactory.createRectangle(10, 10, 40, 30);
+            var b = ElementFactory.createRectangle(50, 10, 40, 30);
+            slide.addElement(a);
+            slide.addElement(b);
+            session.getSelectionModel().selectIds(Set.of(a.getId(), b.getId()));
+            var updates = new ArrayList<Integer>();
+            var moved = new ArrayList<SlideElement>();
+            session.getPresentation().addListener(new PresentationListener() {
+                @Override
+                public void onSlideChanged(Presentation p, Slide s) {
+                    updates.add(s.getElementCount());
+                }
+            });
+            session.getPresentation().addListener(new PresentationListener() {
+                @Override
+                public void onElementChanged(Presentation p, Slide s, SlideElement element) {
+                    moved.add(element);
+                }
+            });
+            controller.nudgeSelectedElement(1, 0);
+            controller.undo();
+            controller.redo();
+            assertEquals(List.of(a, b, b, a, a, b), moved);
+            controller.copySelectedElement();
+            controller.pasteElement();
+            controller.deleteSelectedElement();
+            controller.undo();
+            assertEquals(List.of(2, 2, 2, 4, 2, 4), updates);
+        }
+    }
+
+    @Test
+    void failedGroupRefreshesOnlyAfterRollbackAndDoesNotSuppressLaterEdits() {
+        var p = new Presentation();
+        Slide slide = p.getSlide(0);
+        var rect = ElementFactory.createRectangle(10, 10, 40, 30);
+        var counts = new ArrayList<Integer>();
+        p.addListener(new PresentationListener() {
+            @Override
+            public void onSlideChanged(Presentation presentation, Slide changed) {
+                counts.add(changed.getElementCount());
+            }
+        });
+        var group = new GroupCommand(p, List.of(
+                new AddElementCommand(p, slide, rect),
+                new DeleteElementCommand(p, slide, rect.duplicateWithNewId())));
+        var history = new CommandManager();
+        assertThrows(IllegalStateException.class, () -> history.execute(group));
+        assertTrue(slide.getElements().isEmpty());
+        assertFalse(history.canUndo());
+        p.addElement(slide, rect);
+        assertEquals(List.of(0, 1), counts);
     }
 
     @Test

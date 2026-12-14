@@ -62,6 +62,9 @@ public final class SelectionModel {
     }
 
     public List<SlideElement> selectedOn(Slide slide) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
         return slide.getElements().stream().filter(e -> ids.contains(e.getId())).toList();
     }
 
