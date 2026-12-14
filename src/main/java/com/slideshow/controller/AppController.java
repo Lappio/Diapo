@@ -5,6 +5,7 @@ import com.slideshow.command.AddSlideCommand;
 import com.slideshow.command.ChangeZOrderCommand;
 import com.slideshow.command.DeleteElementCommand;
 import com.slideshow.command.DeleteSlideCommand;
+import com.slideshow.command.GroupCommand;
 import com.slideshow.command.MoveElementCommand;
 import com.slideshow.command.ReorderSlideCommand;
 import com.slideshow.command.ResizeElementCommand;
@@ -13,7 +14,9 @@ import com.slideshow.command.UpdateSlideBackgroundCommand;
 import com.slideshow.command.UpdateTextCommand;
 import com.slideshow.command.UpdateTextStyleCommand;
 import com.slideshow.editor.DocumentSession;
+import com.slideshow.editor.RecoveryManager;
 import com.slideshow.editor.SelectionModel;
+import com.slideshow.geometry.Alignment;
 import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.io.PngExporter;
 import com.slideshow.io.SspZipXmlStorage;
@@ -38,6 +41,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -46,6 +51,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javax.swing.JColorChooser;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -76,6 +82,11 @@ public final class AppController {
     private final DocumentSession session;
     private final SspZipXmlStorage storage;
     private final PngExporter pngExporter;
+
+    // Start the next save only after the preceding EDT completion has run.
+    private final ArrayDeque<SwingWorker<Void, Void>> saves = new ArrayDeque<>();
+    private long openRequest;
+    private boolean closed;
 
     private final SelectTool selectTool = new SelectTool();
     private final InsertTextTool insertTextTool = new InsertTextTool();
@@ -293,6 +304,10 @@ public final class AppController {
      */
     public void confirmAndRun(Window owner, Runnable continuation) {
         Objects.requireNonNull(continuation, "continuation must not be null");
+        if (!saves.isEmpty()) {
+            publishStatus("正在保存，完成后请重试");
+            return;
+        }
         commitInlineEditIfActive();
         if (!session.isDirty()) {
             continuation.run();
@@ -330,13 +345,20 @@ public final class AppController {
     }
 
     public void openPresentationFile(Path path, Window owner) {
+        openPresentationFile(path, owner, null);
+    }
+
+    public void openPresentationFile(Path path, Window owner, RecoveryManager recovery) {
         Objects.requireNonNull(path, "path must not be null");
         commitInlineEditIfActive();
         cancelActiveDragCallback.run();
         Window parent = resolveOwner(owner);
-        if (path.getParent() != null) {
+        if (recovery == null && path.getParent() != null) {
             lastDirectory = path.getParent();
         }
+        long request = ++openRequest;
+        Presentation previous = session.getPresentation();
+        long previousState = session.getCommandManager().getCurrentStateId();
         publishStatus("正在打开 " + path.getFileName() + "...");
 
         new SwingWorker<SspZipXmlStorage.LoadResult, Void>() {
@@ -348,10 +370,22 @@ public final class AppController {
             @Override
             protected void done() {
                 try {
+                    if (closed || request != openRequest || session.getPresentation() != previous) {
+                        return;
+                    }
                     SspZipXmlStorage.LoadResult result = get();
-                    session.replacePresentation(result.presentation(), path);
+                    if (isInlineEditing() || previousState != session.getCommandManager().getCurrentStateId()) {
+                        publishStatus("当前文稿已修改，已取消打开，请重试");
+                        return;
+                    }
+                    session.replacePresentation(result.presentation(), recovery == null ? path : null);
                     switchToSelectTool();
-                    publishStatus("已打开: " + path.getFileName());
+                    if (recovery != null) {
+                        recovery.adopt(path);
+                        publishStatus("已恢复文稿，请另存为新文件");
+                    } else {
+                        publishStatus("已打开: " + path.getFileName());
+                    }
                     if (result.hasWarnings()) {
                         StringBuilder sb = new StringBuilder("演示文稿已打开，但存在以下警告：\n");
                         for (String warning : result.warnings()) {
@@ -414,11 +448,12 @@ public final class AppController {
         }
 
         // Capture immutable snapshot and monotonic state ID on EDT before entering background thread.
-        Presentation snapshot = session.getPresentation().snapshotCopy();
+        Presentation document = session.getPresentation();
+        Presentation snapshot = document.snapshotCopy();
         long snapshotStateId = session.getCommandManager().getCurrentStateId();
         publishStatus("正在保存 " + normalized.getFileName() + "...");
 
-        new SwingWorker<Void, Void>() {
+        saves.add(new SwingWorker<>() {
             @Override
             protected Void doInBackground() throws Exception {
                 storage.save(snapshot, normalized);
@@ -429,29 +464,50 @@ public final class AppController {
             protected void done() {
                 try {
                     get();
+                    if (closed || session.getPresentation() != document) {
+                        return;
+                    }
                     session.getCommandManager().markSaved(snapshotStateId);
                     session.setFilePath(normalized);
                     publishStatus("已保存: " + normalized.getFileName());
                     if (onSuccess != null) {
-                        onSuccess.run();
+                        if (!session.isDirty() && !isInlineEditing() && saves.size() == 1) {
+                            onSuccess.run();
+                        } else {
+                            publishStatus("保存期间有新修改，已保留当前文稿，请再次确认");
+                        }
                     }
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     publishStatus("保存已取消");
                 } catch (ExecutionException ex) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    publishStatus("保存失败");
+                    if (!closed && session.getPresentation() == document) {
+                        publishStatus("保存失败");
+                    }
                     showMessage(
                             parent,
-                            "保存演示文稿失败：\n" + cause.getMessage(),
+                            "保存失败：" + normalized + "\n" + cause.getMessage(),
                             "保存失败",
                             JOptionPane.ERROR_MESSAGE);
+                } finally {
+                    saves.removeFirst();
+                    if (!saves.isEmpty()) {
+                        saves.getFirst().execute();
+                    }
                 }
             }
-        }.execute();
+        });
+        if (saves.size() == 1) {
+            saves.getFirst().execute();
+        }
     }
 
     public boolean savePresentationSync(Path targetPath, Window owner) {
+        if (!saves.isEmpty()) {
+            publishStatus("正在保存，请稍后重试");
+            return false;
+        }
         Objects.requireNonNull(targetPath, "targetPath must not be null");
         commitInlineEditIfActive();
         Path normalized = ensureExtension(targetPath, SSP_EXTENSION);
@@ -476,6 +532,7 @@ public final class AppController {
     public void exitApplication(Window owner) {
         Window parent = resolveOwner(owner);
         confirmAndRun(parent, () -> {
+            closed = true;
             session.close();
             if (parent != null) {
                 parent.dispose();
@@ -548,12 +605,22 @@ public final class AppController {
 
         Presentation snapshot = session.getPresentation().snapshotCopy();
         String prefix = deriveExportPrefix();
+        long conflicts = PngExporter.targets(snapshot.getSlideCount(), outputDir, prefix)
+                .stream().filter(Files::exists).count();
+        int choice = conflicts == 0 ? 1 : JOptionPane.showOptionDialog(parent,
+                "有 " + conflicts + " 张同名图片，如何处理？", "导出全部 PNG",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                new String[] { "全部覆盖", "跳过已有文件", "取消" }, "跳过已有文件");
+        if (choice != 0 && choice != 1) {
+            return;
+        }
         publishStatus("正在导出全部幻灯片 PNG...");
 
         new SwingWorker<List<Path>, Void>() {
             @Override
             protected List<Path> doInBackground() throws Exception {
-                return pngExporter.exportAllSlides(snapshot, outputDir, prefix);
+                return pngExporter.exportAllSlides(snapshot, outputDir, prefix,
+                        PngExporter.DEFAULT_EXPORT_WIDTH, PngExporter.DEFAULT_EXPORT_HEIGHT, choice == 0);
             }
 
             @Override
@@ -563,7 +630,8 @@ public final class AppController {
                     publishStatus("已导出 " + exported.size() + " 页 PNG");
                     showMessage(
                             parent,
-                            "已成功导出 " + exported.size() + " 张 PNG 图片到：\n" + outputDir,
+                            "已成功导出 " + exported.size() + " 张 PNG，跳过 "
+                                    + (snapshot.getSlideCount() - exported.size()) + " 张。目录：\n" + outputDir,
                             "导出完成",
                             JOptionPane.INFORMATION_MESSAGE);
                 } catch (InterruptedException ex) {
@@ -690,52 +758,64 @@ public final class AppController {
     }
 
     public void copySelectedElement() {
-        Optional<SlideElement> selected = getSelectedElement();
-        if (selected.isEmpty()) {
-            return;
+        List<SlideElement> selected = session.selection();
+        if (!selected.isEmpty()) {
+            session.getClipboardModel().copy(selected, session.getPresentation().getMediaStore());
+            notifyClipboardChanged();
+            publishStatus("已复制 " + selected.size() + " 个元素");
         }
-        session.getClipboardModel().copy(selected.get());
-        notifyClipboardChanged();
-        publishStatus("已复制选中元素");
     }
 
     public void pasteElement() {
         commitInlineEditIfActive();
-        Optional<SlideElement> pastedOpt = session.getClipboardModel().paste();
-        if (pastedOpt.isEmpty()) {
+        cancelActiveDragCallback.run();
+        Presentation p = session.getPresentation();
+        List<SlideElement> pasted = session.getClipboardModel().pasteInto(p.getMediaStore());
+        if (pasted.isEmpty()) {
             return;
         }
-        SlideElement pasted = pastedOpt.get();
         Slide slide = session.getCurrentSlide();
-        session.getCommandManager().execute(new AddElementCommand(session.getPresentation(), slide, pasted));
-        session.getSelectionModel().selectElement(pasted);
+        session.getCommandManager().execute(new GroupCommand(pasted.stream()
+                .map(e -> new AddElementCommand(p, slide, e)).toList()));
+        session.getSelectionModel().selectIds(pasted.stream().map(SlideElement::getId).collect(Collectors.toSet()));
         switchToSelectTool();
-        publishStatus("已粘贴元素");
+        publishStatus("已粘贴 " + pasted.size() + " 个元素");
     }
 
     public void deleteSelectedElement() {
-        Optional<SlideElement> selected = getSelectedElement();
+        cancelActiveDragCallback.run();
+        List<SlideElement> selected = session.selection();
         if (selected.isEmpty()) {
             return;
         }
         Slide slide = session.getCurrentSlide();
-        session.getCommandManager().execute(
-                new DeleteElementCommand(session.getPresentation(), slide, selected.get()));
-        session.getSelectionModel().clearElementSelection();
-        publishStatus("已删除元素");
+        session.getCommandManager().execute(new GroupCommand(selected.stream()
+                .map(e -> new DeleteElementCommand(session.getPresentation(), slide, e)).toList()));
+        publishStatus("已删除 " + selected.size() + " 个元素");
     }
 
     public void nudgeSelectedElement(double dx, double dy) {
-        if (dx == 0.0 && dy == 0.0) {
+        cancelActiveDragCallback.run();
+        session.moveSelection(dx, dy);
+    }
+
+    public void alignSelection(Alignment alignment) {
+        List<SlideElement> elements = session.selection();
+        if (elements.size() < 2) {
             return;
         }
-        Optional<SlideElement> selected = getSelectedElement();
-        if (selected.isEmpty()) {
-            return;
+        Rectangle2D group = Alignment.bounds(elements);
+        List<MoveElementCommand> moves = new ArrayList<>();
+        for (SlideElement element : elements) {
+            double delta = alignment.offset(group, element);
+            if (delta != 0) {
+                moves.add(new MoveElementCommand(session.getPresentation(), session.getCurrentSlide(), element,
+                        alignment.horizontal() ? delta : 0, alignment.horizontal() ? 0 : delta));
+            }
         }
-        Slide slide = session.getCurrentSlide();
-        session.getCommandManager().execute(
-                new MoveElementCommand(session.getPresentation(), slide, selected.get(), dx, dy));
+        if (!moves.isEmpty()) {
+            session.getCommandManager().execute(new GroupCommand(moves));
+        }
     }
 
     public void changeSelectedZOrder(ChangeZOrderCommand.Operation operation) {
@@ -807,8 +887,11 @@ public final class AppController {
                             entry.height());
                     session.getCommandManager().execute(
                             new AddElementCommand(targetPresentation, targetSlide, imageElement));
-                    session.getSelectionModel().selectElement(imageElement);
-                    switchToSelectTool();
+                    if (session.getCurrentSlide() == targetSlide) {
+                        cancelActiveDragCallback.run();
+                        session.getSelectionModel().selectElement(imageElement);
+                        switchToSelectTool();
+                    }
                     publishStatus("已插入图片 (" + entry.width() + " × " + entry.height() + ")");
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();

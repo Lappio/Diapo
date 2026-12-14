@@ -34,6 +34,8 @@ public final class Main {
 
             if (initialFile != null) {
                 controller.openPresentationFile(initialFile, frame);
+            } else {
+                frame.offerRecovery();
             }
         });
     }

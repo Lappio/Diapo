@@ -183,6 +183,26 @@ class UiIntegrationTest {
                 assertTrue(actions.copyAction.isEnabled());
                 assertTrue(actions.deleteElementAction.isEnabled());
 
+                session.getSelectionModel().toggle(shape);
+                assertEquals(PropertyInspectorPanel.CARD_GROUP, inspector.getActiveCardName());
+                assertTrue(actions.copyAction.isEnabled());
+                assertTrue(actions.deleteElementAction.isEnabled());
+                assertFalse(actions.bringToFrontAction.isEnabled());
+                paintComponentToImage(inspector, 245, 560);
+                var buttons = new java.util.ArrayList<javax.swing.JButton>();
+                collectButtons(inspector, buttons);
+                var alignButtons = buttons.stream().filter(button -> java.util.Set.of(
+                        "左对齐", "水平居中", "右对齐", "顶对齐", "垂直居中", "底对齐")
+                        .contains(String.valueOf(button.getText()))).toList();
+                assertEquals(6, alignButtons.size());
+                for (var button : alignButtons) {
+                    var bounds = SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), inspector);
+                    assertTrue(bounds.x >= 0 && bounds.getMaxX() <= inspector.getWidth(), button.getText());
+                }
+                alignButtons.getFirst().doClick();
+                assertEquals(shape.getX(), img.getX());
+                controller.undo();
+
                 controller.addBlankSlide();
                 assertTrue(actions.deleteSlideAction.isEnabled(), "Delete slide enabled when >= 2 slides");
                 assertEquals(2, frame.getSlideListPanel().getDisplayedSlideCount());

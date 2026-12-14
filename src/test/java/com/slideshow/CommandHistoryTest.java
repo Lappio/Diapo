@@ -22,6 +22,7 @@ import com.slideshow.command.UpdateShapeStyleCommand;
 import com.slideshow.command.UpdateSlideBackgroundCommand;
 import com.slideshow.command.UpdateTextCommand;
 import com.slideshow.command.UpdateTextStyleCommand;
+import com.slideshow.controller.AppController;
 import com.slideshow.controller.CanvasInteractionHost;
 import com.slideshow.controller.CanvasPointerEvent;
 import com.slideshow.controller.DrawShapeTool;
@@ -33,6 +34,7 @@ import com.slideshow.editor.DragSession;
 import com.slideshow.editor.SelectionListener;
 import com.slideshow.editor.SelectionModel;
 import com.slideshow.editor.SessionListener;
+import com.slideshow.geometry.Alignment;
 import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.geometry.ResizeHandle;
 import com.slideshow.geometry.ViewportTransform;
@@ -55,6 +57,7 @@ import java.awt.geom.Rectangle2D;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -269,6 +272,103 @@ class CommandHistoryTest {
         assertTrue(cm.undo());
         assertEquals("v1-alt", text.getText());
         assertFalse(cm.isDirty());
+    }
+
+    @Test
+    void marqueeShiftToggleAndGroupMoveSnapAsOneCommand() {
+        DocumentSession session = new DocumentSession();
+        var slide = session.getCurrentSlide();
+        var a = ElementFactory.createRectangle(100, 100, 60, 60);
+        var b = ElementFactory.createLine(220, 160, 180, 160);
+        var c = ElementFactory.createRectangle(400, 330, 80, 50);
+        slide.addElement(a);
+        slide.addElement(b);
+        slide.addElement(c);
+        var host = new TestHost(session, ViewportTransform.identity());
+        var tool = new SelectTool();
+        tool.mousePressed(host, CanvasPointerEvent.of(245, 180));
+        tool.mouseDragged(host, CanvasPointerEvent.of(90, 80));
+        tool.mouseReleased(host, CanvasPointerEvent.of(90, 80));
+        assertEquals(List.of(a, b), session.selection());
+        tool.mousePressed(host, CanvasPointerEvent.of(200, 160, true));
+        assertEquals(List.of(a), session.selection());
+        tool.mousePressed(host, CanvasPointerEvent.of(200, 160, true));
+        assertEquals(List.of(a, b), session.selection());
+        tool.mousePressed(host, CanvasPointerEvent.of(120, 120));
+        tool.mouseDragged(host, CanvasPointerEvent.of(298, 292));
+        assertEquals(400, host.getDragSession().getSnap().guideX(), EPS);
+        assertEquals(330, host.getDragSession().getSnap().guideY(), EPS);
+        assertEquals(100, a.getX());
+        tool.mouseReleased(host, CanvasPointerEvent.of(298, 292));
+        assertEquals(280, a.getX());
+        assertEquals(400, b.getX1());
+        assertEquals(330, b.getY2());
+        assertEquals(1, session.getCommandManager().getUndoCount());
+        session.getCommandManager().undo();
+        assertEquals(100, a.getX());
+        assertEquals(220, b.getX1());
+        session.getCommandManager().redo();
+        assertEquals(400, b.getX1());
+    }
+
+    @Test
+    void centerSnapUsesScreenToleranceAndAltBypassesGuides() {
+        var viewport = ViewportTransform.of(960, 540, 2, 0, 0);
+        var snap = Alignment.snap(new Rectangle2D.Double(428, 247, 100, 40), List.of(), Set.of(), viewport);
+        assertEquals(2, snap.dx());
+        assertEquals(480, snap.guideX(), EPS);
+        assertNull(snap.guideY());
+
+        var session = new DocumentSession();
+        var rect = ElementFactory.createRectangle(100, 100, 100, 40);
+        session.getCurrentSlide().addElement(rect);
+        var host = new TestHost(session, ViewportTransform.identity());
+        var tool = new SelectTool();
+        tool.mousePressed(host, CanvasPointerEvent.of(150, 120));
+        tool.mouseDragged(host, CanvasPointerEvent.of(478, 267));
+        assertEquals(430, host.getDragSession().getPreviewBounds().getX());
+        var free = new CanvasPointerEvent(new Point2D.Double(478, 267), 1, false, true, true);
+        tool.mouseDragged(host, free);
+        assertNull(host.getDragSession().getSnap());
+        tool.mouseReleased(host, free);
+        assertEquals(428, rect.getX());
+        assertEquals(247, rect.getY());
+    }
+
+    @Test
+    void alignNudgeAndDeletePreserveZOrderAndUndoInOneStepEach() {
+        var session = new DocumentSession();
+        var controller = new AppController(session);
+        var slide = session.getCurrentSlide();
+        var a = ElementFactory.createRectangle(80, 120, 40, 50);
+        var b = ElementFactory.createRectangle(150, 150, 80, 60);
+        var c = ElementFactory.createLine(250, 230, 290, 190);
+        slide.addElement(a);
+        slide.addElement(b);
+        slide.addElement(c);
+        session.getSelectionModel().selectIds(Set.of(a.getId(), c.getId()));
+        for (Alignment alignment : Alignment.values()) {
+            Rectangle2D original = Alignment.bounds(session.selection());
+            controller.alignSelection(alignment);
+            assertEquals(0, alignment.offset(original, a), EPS);
+            assertEquals(0, alignment.offset(original, c), EPS);
+            controller.undo();
+            assertEquals(80, a.getX());
+            assertEquals(230, c.getY1());
+        }
+        controller.nudgeSelectedElement(10, -1);
+        assertEquals(90, a.getX());
+        assertEquals(229, c.getY1());
+        assertEquals(150, b.getY());
+        controller.deleteSelectedElement();
+        assertEquals(List.of(b), slide.getElements());
+        assertTrue(session.selection().isEmpty());
+        controller.undo();
+        assertEquals(List.of(a, b, c), slide.getElements());
+        controller.undo();
+        assertEquals(80, a.getX());
+        assertEquals(230, c.getY1());
+        assertFalse(session.isDirty());
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.slideshow.controller.AppController;
 import com.slideshow.editor.DocumentSession;
 import com.slideshow.editor.SelectionListener;
 import com.slideshow.editor.SessionListener;
+import com.slideshow.geometry.Alignment;
 import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.model.ImageElement;
 import com.slideshow.model.LineElement;
@@ -61,6 +62,7 @@ public final class PropertyInspectorPanel extends JPanel {
     public static final String CARD_TEXT = "TEXT";
     public static final String CARD_SHAPE = "SHAPE";
     public static final String CARD_LINE = "LINE";
+    public static final String CARD_GROUP = "GROUP";
     public static final String CARD_IMAGE = "IMAGE";
 
     private final AppController controller;
@@ -69,7 +71,13 @@ public final class PropertyInspectorPanel extends JPanel {
 
     private final JLabel headerTitleLabel;
     private final CardLayout cardLayout = new CardLayout();
-    private final JPanel cardContainer = new JPanel(cardLayout);
+    private final JPanel cardContainer = new JPanel(cardLayout) {
+        @Override
+        public Dimension getPreferredSize() {
+            // The hidden font and geometry cards must not widen the scroll viewport.
+            return new Dimension(0, super.getPreferredSize().height);
+        }
+    };
     private String activeCardName = CARD_SLIDE;
 
     private Presentation observedPresentation;
@@ -163,6 +171,7 @@ public final class PropertyInspectorPanel extends JPanel {
         add(header, BorderLayout.NORTH);
 
         cardContainer.setBackground(UiTheme.PANEL_BG);
+        cardContainer.add(wrapTopAligned(buildGroupCard()), CARD_GROUP);
         cardContainer.add(wrapTopAligned(buildSlideCard()), CARD_SLIDE);
         cardContainer.add(wrapTopAligned(buildTextCard()), CARD_TEXT);
         cardContainer.add(wrapTopAligned(buildShapeCard()), CARD_SHAPE);
@@ -203,6 +212,11 @@ public final class PropertyInspectorPanel extends JPanel {
             Slide slide = session.getCurrentSlide();
             Optional<SlideElement> selectedOpt = session.getSelectionModel().getSelectedElement(presentation);
 
+            int count = session.getSelectionModel().getSelectedIds().size();
+            if (count > 1) {
+                showCard(CARD_GROUP, "已选 " + count + " 个元素");
+                return;
+            }
             if (selectedOpt.isEmpty()) {
                 showCard(CARD_SLIDE, "幻灯片属性");
                 updateColorButton(slideBgColorBtn, slide.getBackgroundColor());
@@ -277,6 +291,46 @@ public final class PropertyInspectorPanel extends JPanel {
     // -------------------------------------------------------------------------
     // Card builders
     // -------------------------------------------------------------------------
+
+    private JPanel buildGroupCard() {
+        JPanel root = createVerticalStack();
+        JPanel section = createSection("相对选区对齐");
+        JPanel grid = new JPanel(new GridLayout(2, 3, 4, 6));
+        grid.setOpaque(false);
+        grid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        for (Alignment alignment : Alignment.values()) {
+            String label = switch (alignment) {
+                case LEFT -> "左对齐";
+                case CENTER_X -> "水平居中";
+                case RIGHT -> "右对齐";
+                case TOP -> "顶对齐";
+                case CENTER_Y -> "垂直居中";
+                case BOTTOM -> "底对齐";
+            };
+            JButton button = new JButton(label);
+            button.setFont(UiTheme.UI_FONT);
+            button.setMargin(new java.awt.Insets(4, 1, 4, 1));
+            button.addActionListener(e -> controller.alignSelection(alignment));
+            grid.add(button);
+        }
+        section.add(grid);
+        root.add(section);
+        JPanel tips = createSection("多选操作");
+        JPanel operations = new JPanel(new GridLayout(1, 2, 4, 0));
+        operations.setOpaque(false);
+        operations.setAlignmentX(Component.LEFT_ALIGNMENT);
+        operations.add(createActionButton(actions.copyAction, "复制选区"));
+        JButton delete = createActionButton(actions.deleteElementAction, "删除选区");
+        delete.setForeground(UiTheme.DANGER);
+        operations.add(delete);
+        tips.add(operations);
+        tips.add(Box.createVerticalStrut(10));
+        tips.add(new JLabel("Shift + 单击增减选中元素"));
+        tips.add(Box.createVerticalStrut(6));
+        tips.add(new JLabel("按住 Alt 拖动可暂停吸附"));
+        root.add(tips);
+        return root;
+    }
 
     private JPanel buildSlideCard() {
         JPanel root = createVerticalStack();

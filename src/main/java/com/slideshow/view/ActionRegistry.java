@@ -446,14 +446,14 @@ public final class ActionRegistry {
 
         // Element & clipboard actions
         Optional<SlideElement> selectedOpt = selection.getSelectedElement(presentation);
-        boolean hasSelection = selectedOpt.isPresent();
+        boolean hasSelection = !selection.getSelectedIds().isEmpty();
         copyAction.setEnabled(hasSelection);
         deleteElementAction.setEnabled(hasSelection);
         pasteAction.setEnabled(session.getClipboardModel().hasContent());
 
         boolean canMoveForward = false;
         boolean canMoveBackward = false;
-        if (hasSelection) {
+        if (selectedOpt.isPresent()) {
             Slide slide = session.getCurrentSlide();
             int idx = slide.indexOfElement(selectedOpt.get());
             int last = slide.getElementCount() - 1;
@@ -495,6 +495,9 @@ public final class ActionRegistry {
                   Ctrl + C / Ctrl + V 复制 / 粘贴选中元素
                   Delete / Backspace  删除选中元素
                   方向键 / Shift+方向键 微调选中元素 (1 / 10 单位)
+                  拖动空白处 / Shift + 单击  框选 / 增减选中元素
+                  Ctrl / ⌘ + A         全选当前页元素
+                  Alt + 拖动           暂停智能吸附
                   Shift + 拖拽控制点   锁定图片原始宽高比 / 绘制正圆
                   Esc                 取消拖拽或返回选择工具
 

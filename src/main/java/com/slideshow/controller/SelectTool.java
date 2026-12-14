@@ -1,10 +1,10 @@
 package com.slideshow.controller;
 
-import com.slideshow.command.MoveElementCommand;
 import com.slideshow.command.ResizeElementCommand;
 import com.slideshow.editor.DocumentSession;
 import com.slideshow.editor.DragSession;
 import com.slideshow.editor.SelectionModel;
+import com.slideshow.geometry.Alignment;
 import com.slideshow.geometry.HitTester;
 import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.geometry.ResizeHandle;
@@ -17,6 +17,8 @@ import com.slideshow.model.TextElement;
 import java.awt.Cursor;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -71,12 +73,19 @@ public final class SelectTool implements CanvasTool {
         Optional<SlideElement> hitElement = hitTester.hitTestElement(slide, event.screenPoint(), viewport);
         if (hitElement.isPresent()) {
             SlideElement target = hitElement.get();
-            selection.selectElement(target);
+            if (event.shiftDown()) {
+                selection.toggle(target);
+                host.setDragSession(null);
+                host.requestRepaint();
+                return;
+            }
+            if (!selection.getSelectedIds().contains(target.getId())) {
+                selection.selectElement(target);
+            }
             host.setDragSession(DragSession.forMove(target, worldPt));
             host.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
         } else {
-            selection.clearElementSelection();
-            host.setDragSession(null);
+            host.setDragSession(DragSession.marquee(worldPt, event.shiftDown()));
             host.setCursor(Cursor.getDefaultCursor());
         }
         host.requestRepaint();
@@ -93,7 +102,22 @@ public final class SelectTool implements CanvasTool {
 
         Point2D worldPt = host.getViewportTransform().screenToWorld(event.screenPoint());
         switch (drag.getMode()) {
-            case MOVE -> drag.updateMove(worldPt);
+            case MARQUEE -> drag.updateDraw(worldPt, false);
+            case MOVE -> {
+                DocumentSession session = host.getSession();
+                if (session.getSelectionModel().getSelectedIds().isEmpty()) {
+                    cancel(host);
+                    return;
+                }
+                Rectangle2D group = Alignment.bounds(session.selection());
+                Point2D start = drag.getStartWorldPoint();
+                group.setRect(group.getX() + worldPt.getX() - start.getX(),
+                        group.getY() + worldPt.getY() - start.getY(), group.getWidth(), group.getHeight());
+                Alignment.Snap snap = event.altDown() ? null : Alignment.snap(group,
+                        session.getCurrentSlide().getElements(), session.getSelectionModel().getSelectedIds(),
+                        host.getViewportTransform());
+                drag.updateMove(worldPt, snap);
+            }
             case RESIZE_BOX -> drag.updateBoxResize(worldPt, event.shiftDown());
             case RESIZE_LINE -> drag.updateLineResize(worldPt);
             default -> {
@@ -113,6 +137,24 @@ public final class SelectTool implements CanvasTool {
         }
         host.setDragSession(null);
 
+        if (!drag.isCancelled() && drag.getMode() == DragSession.Mode.MARQUEE) {
+            SelectionModel selection = host.getSession().getSelectionModel();
+            Set<String> ids = drag.isAdditive() ? new HashSet<>(selection.getSelectedIds()) : new HashSet<>();
+            if (drag.hasMoved()) {
+                Rectangle2D box = drag.getPreviewBounds();
+                for (SlideElement element : host.getSession().getCurrentSlide().getElements()) {
+                    boolean hit = element instanceof LineElement line
+                            ? box.intersectsLine(line.getX1(), line.getY1(), line.getX2(), line.getY2())
+                            : box.intersects(element.getBounds());
+                    if (hit) {
+                        ids.add(element.getId());
+                    }
+                }
+            }
+            selection.selectIds(ids);
+            host.requestRepaint();
+            return;
+        }
         if (drag.isCancelled() || !drag.hasMoved()) {
             host.requestRepaint();
             return;
@@ -129,8 +171,7 @@ public final class SelectTool implements CanvasTool {
 
         SlideElement target = targetOpt.get();
         switch (drag.getMode()) {
-            case MOVE -> session.getCommandManager().execute(
-                    new MoveElementCommand(presentation, slide, target, drag.getDeltaX(), drag.getDeltaY()));
+            case MOVE -> session.moveSelection(drag.getDeltaX(), drag.getDeltaY());
             case RESIZE_BOX -> {
                 Rectangle2D oldBounds = drag.getOriginalSnapshot().getBounds();
                 Rectangle2D newBounds = drag.getPreviewBounds();
@@ -184,13 +225,15 @@ public final class SelectTool implements CanvasTool {
     public void mouseClicked(CanvasInteractionHost host, CanvasPointerEvent event) {
         Objects.requireNonNull(host, "host must not be null");
         Objects.requireNonNull(event, "event must not be null");
-        if (!event.primaryButton() || event.clickCount() < 2) {
+        if (!event.primaryButton() || event.shiftDown()) {
             return;
         }
         DocumentSession session = host.getSession();
         Slide slide = session.getCurrentSlide();
         Optional<SlideElement> hit = hitTester.hitTestElement(slide, event.screenPoint(), host.getViewportTransform());
-        if (hit.isPresent() && hit.get() instanceof TextElement textElement) {
+        if (event.clickCount() == 1 && session.getSelectionModel().getSelectedIds().size() > 1) {
+            hit.ifPresent(session.getSelectionModel()::selectElement);
+        } else if (event.clickCount() >= 2 && hit.isPresent() && hit.get() instanceof TextElement textElement) {
             session.getSelectionModel().selectElement(textElement);
             host.beginInlineTextEdit(textElement);
         }

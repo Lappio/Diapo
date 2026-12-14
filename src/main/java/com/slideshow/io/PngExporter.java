@@ -7,10 +7,12 @@ import com.slideshow.render.SlideRenderer;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.stream.IntStream;
 import java.util.List;
 import java.util.Objects;
 import javax.imageio.ImageIO;
@@ -56,19 +58,36 @@ public final class PngExporter {
             Path outputFile,
             int width,
             int height) throws IOException {
-        Objects.requireNonNull(outputFile, "outputFile must not be null");
-        BufferedImage rendered = renderSlide(presentation, slide, width, height);
+        writeSlide(presentation, slide, outputFile, width, height, true);
+    }
 
-        Path normalized = outputFile.toAbsolutePath().normalize();
-        Path parent = normalized.getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
+    private boolean writeSlide(Presentation presentation, Slide slide, Path file, int width, int height,
+            boolean overwrite) throws IOException {
+        Path target = file.toAbsolutePath().normalize();
+        Files.createDirectories(target.getParent());
+        if (!overwrite && Files.exists(target)) {
+            return false;
         }
-        try (OutputStream out = Files.newOutputStream(normalized)) {
-            boolean written = ImageIO.write(rendered, "png", out);
-            if (!written) {
-                throw new IOException("No PNG ImageWriter available to write " + outputFile);
+        BufferedImage rendered = renderSlide(presentation, slide, width, height);
+        Path temp = Files.createTempFile(target.getParent(), ".slide-", ".tmp");
+        try {
+            try (OutputStream out = Files.newOutputStream(temp)) {
+                if (!ImageIO.write(rendered, "png", out)) {
+                    throw new IOException("No PNG ImageWriter available to write " + file);
+                }
             }
+            if (overwrite) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                try {
+                    Files.move(temp, target);
+                } catch (FileAlreadyExistsException ex) {
+                    return false;
+                }
+            }
+            return true;
+        } finally {
+            Files.deleteIfExists(temp);
         }
     }
 
@@ -90,24 +109,29 @@ public final class PngExporter {
             String filePrefix,
             int width,
             int height) throws IOException {
-        Objects.requireNonNull(presentation, "presentation must not be null");
-        Objects.requireNonNull(outputDirectory, "outputDirectory must not be null");
-        validateDimensions(width, height);
+        return exportAllSlides(presentation, outputDirectory, filePrefix, width, height, true);
+    }
 
-        String safePrefix = (filePrefix == null || filePrefix.isBlank()) ? "slide" : filePrefix.trim();
-        Files.createDirectories(outputDirectory);
-
-        List<Slide> slides = presentation.getSlides();
-        int digits = Math.max(2, Integer.toString(slides.size()).length());
+    public static List<Path> targets(int count, Path directory, String prefix) {
+        String name = prefix == null || prefix.isBlank() ? "slide" : prefix.trim();
+        int digits = Math.max(2, Integer.toString(count).length());
         String pattern = "%s_%0" + digits + "d.png";
+        return IntStream.rangeClosed(1, count)
+                .mapToObj(i -> directory.resolve(String.format(pattern, name, i))).toList();
+    }
 
-        List<Path> exportedPaths = new ArrayList<>(slides.size());
-        for (int i = 0; i < slides.size(); i++) {
-            Path target = outputDirectory.resolve(String.format(pattern, safePrefix, i + 1));
-            exportSlide(presentation, slides.get(i), target, width, height);
-            exportedPaths.add(target);
+    public List<Path> exportAllSlides(Presentation presentation, Path outputDirectory, String filePrefix,
+            int width, int height, boolean overwrite) throws IOException {
+        validateDimensions(width, height);
+        List<Path> files = targets(presentation.getSlideCount(), outputDirectory, filePrefix);
+        List<Path> written = new ArrayList<>();
+        for (int i = 0; i < files.size(); i++) {
+            Path target = files.get(i);
+            if (writeSlide(presentation, presentation.getSlide(i), target, width, height, overwrite)) {
+                written.add(target);
+            }
         }
-        return Collections.unmodifiableList(exportedPaths);
+        return List.copyOf(written);
     }
 
     private static void validateDimensions(int width, int height) {

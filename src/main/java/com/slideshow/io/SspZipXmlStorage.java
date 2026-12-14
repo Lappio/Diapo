@@ -218,7 +218,31 @@ public class SspZipXmlStorage implements PresentationStorage {
     protected void writeArchive(Presentation presentation, OutputStream outputStream)
             throws IOException, StorageException {
         byte[] xmlBytes = serializePresentationXml(presentation);
-        Map<String, byte[]> referencedMedia = presentation.getMediaStore().collectReferencedMedia(presentation);
+        MediaStore store = presentation.getMediaStore();
+        Set<String> ids = MediaStore.collectReferencedMediaIds(presentation);
+        long total = xmlBytes.length;
+        int entries = 1; // presentation.xml also counts toward both limits
+        if (total > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+            throw new StorageException("文稿 XML 超过 " + (MAX_ENTRY_UNCOMPRESSED_BYTES >> 20) + " MiB，请减少页面内容。");
+        }
+        for (String id : ids) {
+            var entry = store.getEntry(id);
+            if (entry.isEmpty()) {
+                continue; // Preserve existing missing-media placeholders.
+            }
+            if (++entries > MAX_ZIP_ENTRIES) {
+                throw new StorageException("图片数量超过 " + (MAX_ZIP_ENTRIES - 1) + " 张，请拆分文稿。");
+            }
+            int size = entry.get().byteSize();
+            if (size > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+                throw new StorageException("单张图片超过 " + (MAX_ENTRY_UNCOMPRESSED_BYTES >> 20) + " MiB：" + id);
+            }
+            total += size;
+            if (total > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                throw new StorageException("文稿与图片合计超过 " + (MAX_TOTAL_UNCOMPRESSED_BYTES >> 20)
+                        + " MiB，请压缩图片或拆分文稿。");
+            }
+        }
 
         try (ZipOutputStream zos = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
             ZipEntry xmlEntry = new ZipEntry(PRESENTATION_XML_ENTRY);
@@ -226,12 +250,15 @@ public class SspZipXmlStorage implements PresentationStorage {
             zos.write(xmlBytes);
             zos.closeEntry();
 
-            for (Map.Entry<String, byte[]> mediaEntry : referencedMedia.entrySet()) {
-                String mediaId = mediaEntry.getKey();
+            for (String mediaId : ids) {
+                byte[] bytes = store.getRawBytes(mediaId);
+                if (bytes == null) {
+                    continue;
+                }
                 validateSafeMediaId(mediaId);
                 ZipEntry zipEntry = new ZipEntry(MEDIA_DIR_PREFIX + mediaId);
                 zos.putNextEntry(zipEntry);
-                zos.write(mediaEntry.getValue());
+                zos.write(bytes);
                 zos.closeEntry();
             }
             zos.finish();

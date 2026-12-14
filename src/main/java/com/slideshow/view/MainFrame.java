@@ -4,13 +4,21 @@ import com.slideshow.command.HistoryListener;
 import com.slideshow.controller.AppController;
 import com.slideshow.editor.DocumentSession;
 import com.slideshow.editor.SessionListener;
+import com.slideshow.editor.RecoveryManager;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.Timer;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 
@@ -34,6 +42,9 @@ public final class MainFrame extends JFrame {
     private final SlideCanvasPanel slideCanvasPanel;
     private final PropertyInspectorPanel propertyInspectorPanel;
     private final StatusBarPanel statusBarPanel;
+    private final Path recoveryDir = Path.of(System.getProperty("user.home"), ".slideshow", "recovery");
+    private final RecoveryManager recovery;
+    private final Timer autosave;
 
     private final SessionListener titleSessionListener = new SessionListener() {
         @Override
@@ -59,6 +70,10 @@ public final class MainFrame extends JFrame {
 
         this.controller.setStatusMessageHandler(statusBarPanel::setStatusMessage);
 
+        recovery = new RecoveryManager(session, controller.getStorage(), recoveryDir, statusBarPanel::setStatusMessage);
+        autosave = new Timer(30_000, e -> checkpoint());
+        autosave.start();
+
         setJMenuBar(MenuBarBuilder.build(actionRegistry));
         setLayout(new BorderLayout());
         add(toolBarPanel, BorderLayout.NORTH);
@@ -81,6 +96,40 @@ public final class MainFrame extends JFrame {
         setMinimumSize(new Dimension(960, 620));
         setSize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
         setLocationRelativeTo(null);
+    }
+
+    private void checkpoint() {
+        RecoveryManager.Draft draft = null;
+        if (slideCanvasPanel.isInlineEditing()) {
+            var element = slideCanvasPanel.getInlineEditingElement();
+            String text = slideCanvasPanel.getInlineTextArea().getText();
+            if (!text.equals(element.getText())) {
+                draft = new RecoveryManager.Draft(element.getId(), text);
+            }
+        }
+        recovery.checkpoint(draft);
+    }
+
+    public void offerRecovery() {
+        try {
+            Path candidate = RecoveryManager.latest(recoveryDir).orElse(null);
+            if (candidate == null) {
+                return;
+            }
+            String date = DateFormat.getDateTimeInstance()
+                    .format(new Date(Files.getLastModifiedTime(candidate).toMillis()));
+            int choice = JOptionPane.showOptionDialog(this, "发现未正常关闭的文稿（" + date + "）。\n恢复后可另存为新文件。",
+                    "恢复文稿", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                    new String[] { "恢复", "稍后", "删除副本" }, "恢复");
+            if (choice == 0) {
+                controller.openPresentationFile(candidate, this, recovery);
+            } else if (choice == 2 && JOptionPane.showConfirmDialog(this, "永久删除此恢复副本？",
+                    "确认删除", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                Files.deleteIfExists(candidate);
+            }
+        } catch (IOException ex) {
+            statusBarPanel.setStatusMessage("无法处理恢复副本：" + ex.getMessage());
+        }
     }
 
     private JSplitPane buildWorkspaceSplitPanes() {
@@ -144,6 +193,8 @@ public final class MainFrame extends JFrame {
 
     @Override
     public void dispose() {
+        autosave.stop();
+        recovery.close();
         session.removeListener(titleSessionListener);
         session.getCommandManager().removeListener(titleHistoryListener);
         actionRegistry.dispose();
