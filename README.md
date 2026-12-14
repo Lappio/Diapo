@@ -1,8 +1,8 @@
 <div align="center">
 
-![SlideShow banner](./assets/banner.jpg)
+![Diapo banner](./assets/banner.jpg)
 
-# SlideShow
+# Diapo
 
 **A zero-runtime-dependency Java 25 desktop presentation studio built with Swing, Java2D, and clean MVC architecture.**
 
@@ -23,7 +23,7 @@
 
 ## Why This Project?
 
-Desktop presentation tools often conflate data models, canvas rendering, and Swing widget state into fragile monoliths. **SlideShow** demonstrates how to build a clean, responsive, modern desktop studio using pure JDK 25 (`java.base`, `java.desktop`, `java.xml`):
+Desktop presentation tools often conflate data models, canvas rendering, and Swing widget state into fragile monoliths. **Diapo** demonstrates how to build a clean, responsive, modern desktop studio using pure JDK 25 (`java.base`, `java.desktop`, `java.xml`):
 
 - **Zero Runtime Dependencies**: Only JUnit 5 is pulled in `<scope>test</scope>` via Maven; the packaged executable JAR runs standalone anywhere Java 25 is installed.
 - **Pixel-Consistent Unified Rendering**: The editor canvas, sidebar thumbnails, fullscreen player, and `1920 × 1080` PNG exporter all share a single `SlideRenderer` over a canonical `960 × 540` 16:9 logical canvas.
@@ -34,7 +34,7 @@ Desktop presentation tools often conflate data models, canvas rendering, and Swi
 
 ## Architecture
 
-SlideShow follows a layered **MVC + Unified Renderer + Editor Session** architecture with zero `javax.swing` or `Graphics2D` dependencies inside the domain model.
+Diapo follows a layered **MVC + Unified Renderer + Editor Session** architecture with zero `javax.swing` or `Graphics2D` dependencies inside the domain model.
 
 ```mermaid
 flowchart TD
@@ -113,11 +113,11 @@ Click **开始** on the editor toolbar to return home at any time, and click **�
 
 | Start Screen | Template Gallery (7 Editable Themes) |
 | :---: | :---: |
-| ![SlideShow start screen](./assets/start-screen.png) | ![SlideShow template gallery](./assets/template-gallery.png) |
+| ![Diapo start screen](./assets/start-screen.png) | ![Diapo template gallery](./assets/template-gallery.png) |
 
 ### Refreshed 3-Pane Editor Workspace
 
-![SlideShow editor workspace](./assets/editor-workspace.png)
+![Diapo editor workspace](./assets/editor-workspace.png)
 
 - **Multi-Selection & Cross-Deck Clipboard**: Drag from empty canvas space to marquee-select intersecting elements, toggle with `Shift+click`, extend with `Shift+drag`, or press `Ctrl+A` (`⌘A` on macOS). Move, nudge, copy, paste, or delete the entire selection in a single undoable step. Copied images automatically transfer their underlying media bytes across decks.
 - **Smart Alignment & Snapping**: Dragging elements or selections within 4 screen pixels of slide or sibling edges/centers snaps automatically with editor-only pink guide lines (hold `Alt` / `Option` to temporarily bypass snapping). Use the inspector's 6 alignment buttons to align elements within a multi-selection.
@@ -137,7 +137,7 @@ Click **开始** on the editor toolbar to return home at any time, and click **�
 
 The repository ships with a handcrafted **8-slide showcase deck** (`samples/demo.ssp`) covering the cover hero, feature overview, an editable MVC architecture diagram, vector shapes & 4 stroke styles & smart snapping, CJK/Latin typography & 5 text styles, an embedded 2× metrics dashboard PNG, a dark reliability slide with a live-rendered 7-template gallery PNG, and a shortcut cheat-sheet closing slide:
 
-![SlideShow 8-slide demo preview](./assets/demo-preview.png)
+![Diapo 8-slide demo preview](./assets/demo-preview.png)
 
 ---
 
@@ -148,7 +148,7 @@ The repository ships with a handcrafted **8-slide showcase deck** (`samples/demo
 Copy and paste this prompt directly to **Antigravity**, **Claude Code**, or **Codex**:
 
 ```text
-Please install and set up SlideShow from https://github.com/Lappio/SlideShow on my machine:
+Please install and set up Diapo from https://github.com/Lappio/Diapo on my machine:
 1. Clone the repo (or update it if it already exists), verify JDK 25 and Maven 3.9+ are available, build the executable JAR, and run `mvn test` to confirm all 72 JUnit 5 tests pass.
 2. Preview any local environment or configuration changes first and ask for my confirmation before modifying global system settings.
 3. Launch the built JAR with `samples/demo.ssp` (or show me the exact command to run it) once verified.
@@ -157,7 +157,7 @@ Please install and set up SlideShow from https://github.com/Lappio/SlideShow on 
 ### Option 2: Run Prebuilt Release JAR (Fastest)
 
 1. Ensure **JDK 25** is installed (`java -version`).
-2. Download `slideshow-1.0.0.jar` (and optionally `demo.ssp`) from [GitHub Releases](https://github.com/Lappio/SlideShow/releases).
+2. Download `slideshow-1.0.0.jar` (and optionally `demo.ssp`) from [GitHub Releases](https://github.com/Lappio/Diapo/releases).
 3. Launch directly:
 
 ```bash
@@ -173,8 +173,8 @@ java -jar slideshow-1.0.0.jar demo.ssp
 **Prerequisites**: JDK 25 + Apache Maven 3.9+
 
 ```bash
-git clone https://github.com/Lappio/SlideShow.git
-cd SlideShow
+git clone https://github.com/Lappio/Diapo.git
+cd Diapo
 
 # Run all 72 JUnit 5 unit & integration tests
 mvn test
@@ -271,7 +271,7 @@ Run the complete automated JUnit 5 suite (`mvn test` — **72 tests across 13 te
 ### Project Structure
 
 ```text
-SlideShow/
+Diapo/
 ├── pom.xml                         # Maven build (JDK 25, JUnit 5 test-only, executable JAR)
 ├── LICENSE                         # MIT License
 ├── README.md / README_ZH.md        # Bilingual documentation

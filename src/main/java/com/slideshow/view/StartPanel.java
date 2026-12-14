@@ -127,7 +127,7 @@ final class StartPanel extends JPanel {
         rail.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 0, 1, UiTheme.BORDER_SUBTLE),
                 BorderFactory.createEmptyBorder(31, 14, 20, 14)));
-        JLabel logo = label("SlideShow", 19, true);
+        JLabel logo = label("Diapo", 19, true);
         logo.setIcon(UiTheme.createIcon(IconKind.LOGO, 32, UiTheme.ACCENT));
         logo.setIconTextGap(9);
         logo.setBorder(BorderFactory.createEmptyBorder(0, 7, 0, 0));

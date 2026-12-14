@@ -1,12 +1,12 @@
 <div align="center">
 
-![SlideShow banner](./assets/banner.jpg)
+![Diapo banner](./assets/banner.jpg)
 
-# SlideShow
+# Diapo
 
 **基于 Java 25（Swing + Java2D）与规范 MVC 分层架构打造的零运行时依赖桌面幻灯片制作与放映工作室。**
 
-[English](https://github.com/Lappio/SlideShow) · **简体中文**
+[English](https://github.com/Lappio/Diapo) · **简体中文**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Java 25](https://img.shields.io/badge/Java-25-2563EB.svg)](https://openjdk.org/)
@@ -23,7 +23,7 @@
 
 ## 为什么做这个项目？
 
-许多传统桌面绘图/演示软件容易将领域模型、渲染绘制与 Swing 界面状态耦合在一起，导致缩放错位、拖拽脏数据、撤销状态漂移和文件损坏等问题。**SlideShow** 严格按照软件工程规范，仅使用 JDK 25 原生模块（`java.base`、`java.desktop`、`java.xml`）构建了一套架构清晰、响应流畅、高可靠的现代幻灯片工作室：
+许多传统桌面绘图/演示软件容易将领域模型、渲染绘制与 Swing 界面状态耦合在一起，导致缩放错位、拖拽脏数据、撤销状态漂移和文件损坏等问题。**Diapo** 严格按照软件工程规范，仅使用 JDK 25 原生模块（`java.base`、`java.desktop`、`java.xml`）构建了一套架构清晰、响应流畅、高可靠的现代幻灯片工作室：
 
 - **运行时零外部依赖**：Maven 仅在 `<scope>test</scope>` 引入 JUnit 5，打包后的独立可执行 JAR 开箱即用。
 - **四端统一渲染管线**：编辑画布、左侧缩略图、全屏放映与 `1920 × 1080` PNG 导出全部复用同一个 `SlideRenderer` 与 `960 × 540` 16:9 逻辑画布。
@@ -113,11 +113,11 @@ flowchart TD
 
 | 开始界面 | 模板库（7 套全可编辑主题） |
 | :---: | :---: |
-| ![SlideShow 开始界面](./assets/start-screen.png) | ![SlideShow 模板库](./assets/template-gallery.png) |
+| ![Diapo 开始界面](./assets/start-screen.png) | ![Diapo 模板库](./assets/template-gallery.png) |
 
 ### 全新三栏编辑器工作区
 
-![SlideShow 编辑器工作区](./assets/editor-workspace.png)
+![Diapo 编辑器工作区](./assets/editor-workspace.png)
 
 - **多选操作与跨文稿剪贴板**：从空白处拖动框选相交元素，支持 `Shift + 单击/框选` 增减选区或 `Ctrl+A`（macOS `⌘A`）全选。整体移动、微调、复制粘贴、删除均可单步撤销；复制图片后支持跨文稿粘贴并自动携带底层媒体字节。
 - **智能对齐与吸附**：拖动单个元素或整个选区时，靠近页面或其他元素边缘、中心线（4 屏幕像素内）自动吸附并显示仅编辑态可见的粉色参考线（按住 `Alt` / `Option` 可临时关闭吸附）。右侧属性栏提供相对选区的 6 种一键对齐方式。
@@ -137,7 +137,7 @@ flowchart TD
 
 仓库自带精心编排的 **8 页全景演示文稿**（`samples/demo.ssp`），完整展示主视觉封面、4 大核心能力升级、原生可编辑 MVC 架构图、矢量图形与 4 种线型及智能吸附、5 种文字样式与中英文混排、真实嵌入的 2× 工程指标面板图、暗色安全防线与 7 套实机渲染模板画廊，以及快捷键速查结束页：
 
-![SlideShow 8 页演示示例预览](./assets/demo-preview.png)
+![Diapo 8 页演示示例预览](./assets/demo-preview.png)
 
 ---
 
@@ -148,7 +148,7 @@ flowchart TD
 把下面这段提示词直接复制发给 **Antigravity**、**Claude Code** 或 **Codex**，即可自动完成克隆、测试、打包与运行：
 
 ```text
-请帮我从 https://github.com/Lappio/SlideShow 安装并运行 SlideShow：
+请帮我从 https://github.com/Lappio/Diapo 安装并运行 Diapo：
 1. 克隆仓库（如已存在则拉取更新），确认本机已安装 JDK 25 与 Maven 3.9+，运行 `mvn test` 验证全部 72 项 JUnit 5 测试通过并执行 `mvn package` 打包可执行 JAR；
 2. 修改任何本机全局环境或配置前，先向我展示变更预览并征得确认；
 3. 构建验证完成后，使用自带示例 `samples/demo.ssp` 启动程序或给出直接运行命令。
@@ -157,7 +157,7 @@ flowchart TD
 ### 方式二：直接下载 Release 可执行 JAR（最快捷）
 
 1. 确认本机已安装 **JDK 25**（命令行运行 `java -version` 查看）。
-2. 前往 [GitHub Releases](https://github.com/Lappio/SlideShow/releases) 下载 `slideshow-1.0.0.jar`（以及可选的 `demo.ssp` 示例文件）。
+2. 前往 [GitHub Releases](https://github.com/Lappio/Diapo/releases) 下载 `slideshow-1.0.0.jar`（以及可选的 `demo.ssp` 示例文件）。
 3. 命令行直接启动：
 
 ```bash
@@ -173,8 +173,8 @@ java -jar slideshow-1.0.0.jar demo.ssp
 **环境要求**：JDK 25 + Apache Maven 3.9+
 
 ```bash
-git clone https://github.com/Lappio/SlideShow.git
-cd SlideShow
+git clone https://github.com/Lappio/Diapo.git
+cd Diapo
 
 # 运行全部 72 项 JUnit 5 自动化测试
 mvn test
@@ -271,7 +271,7 @@ deck.ssp (ZIP)
 ### 目录结构
 
 ```text
-SlideShow/
+Diapo/
 ├── pom.xml                         # Maven 构建配置（JDK 25、JUnit 5 test 作用域、可执行 JAR）
 ├── LICENSE                         # MIT 开源协议
 ├── README.md / README_ZH.md        # 中英双语项目文档

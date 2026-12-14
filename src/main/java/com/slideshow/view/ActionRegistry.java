@@ -390,7 +390,7 @@ public final class ActionRegistry {
                 e -> showShortcutsDialog());
 
         this.aboutAction = createAction(
-                "关于 SlideShow",
+                "关于 Diapo",
                 null,
                 "关于本软件",
                 null,
@@ -520,14 +520,14 @@ public final class ActionRegistry {
 
     private void showAboutDialog() {
         String text = """
-                SlideShow 幻灯片制作与播放软件 v1.0.0
+                Diapo 幻灯片制作与播放工作室 v1.0.0
 
                 • 基于 Java 25 (Swing + Java2D) 打造，运行时零第三方依赖
                 • 16:9 固定逻辑画布 (960 × 540)，编辑 / 缩略图 / 放映 / 导出统一渲染
                 • 支持文本（5 种样式与对齐）、直线与基本图形、图片去重导入、
                   撤销/重做历史栈、.ssp 安全归档格式、高清 PNG 导出与全屏放映
                 """;
-        JOptionPane.showMessageDialog(ownerWindow(), text, "关于 SlideShow", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(ownerWindow(), text, "关于 Diapo", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private static String localizeCommandDesc(String raw) {

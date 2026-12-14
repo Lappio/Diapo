@@ -93,7 +93,7 @@ public final class RecentDocuments {
         Path tmp = Files.createTempFile(parent, "recent-", ".tmp");
         try {
             try (var output = Files.newOutputStream(tmp)) {
-                data.store(output, "SlideShow");
+                data.store(output, "Diapo");
             }
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
         } finally {

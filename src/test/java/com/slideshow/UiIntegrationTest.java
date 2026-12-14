@@ -150,7 +150,7 @@ class UiIntegrationTest {
             AppController controller = new AppController(session);
             MainFrame frame = new MainFrame(controller);
             try {
-                assertEquals("SlideShow - UI Render Test", frame.getTitle());
+                assertEquals("Diapo - UI Render Test", frame.getTitle());
 
                 Slide slide = session.getCurrentSlide();
                 TextElement text = ElementFactory.createText(60, 40, 300, 80, "Hello 幻灯片", TextStyle.defaultStyle());

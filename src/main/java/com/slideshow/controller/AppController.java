@@ -1029,7 +1029,7 @@ public final class AppController {
     private Path chooseOpenPath(Window parent) {
         JFileChooser chooser = createFileChooser(
                 "打开演示文稿",
-                new FileNameExtensionFilter("SlideShow 演示文稿 (*.ssp)", "ssp"));
+                new FileNameExtensionFilter("Diapo 演示文稿 (*.ssp)", "ssp"));
         if (chooser.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return null;
         }
@@ -1039,7 +1039,7 @@ public final class AppController {
     private Path chooseSavePath(Window parent) {
         JFileChooser chooser = createFileChooser(
                 "保存演示文稿",
-                new FileNameExtensionFilter("SlideShow 演示文稿 (*.ssp)", "ssp"));
+                new FileNameExtensionFilter("Diapo 演示文稿 (*.ssp)", "ssp"));
         String defaultFileName = session.getFilePath() != null && session.getFilePath().getFileName() != null
                 ? session.getFilePath().getFileName().toString()
                 : "presentation.ssp";

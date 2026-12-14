@@ -88,7 +88,7 @@ public final class MenuBarBuilder {
         // 帮助(H)
         JMenu helpMenu = createMenu("帮助", KeyEvent.VK_H);
         helpMenu.add(createItem(actions.shortcutsHelpAction, "快捷键说明"));
-        helpMenu.add(createItem(actions.aboutAction, "关于 SlideShow"));
+        helpMenu.add(createItem(actions.aboutAction, "关于 Diapo"));
         menuBar.add(helpMenu);
 
         return menuBar;

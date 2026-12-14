@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-SlideShow is a Java 25 desktop presentation editor and player. Start at `src/main/java/com/slideshow/Main.java`. Under `com.slideshow`:
+Diapo (package `com.slideshow`) is a Java 25 desktop presentation editor and player. Start at `src/main/java/com/slideshow/Main.java`. Under `com.slideshow`:
 
 - `model/` holds presentation data. Keep transient state such as selections and drags in `editor/`.
 - `view/` contains Swing components. Route user actions through `controller/` and implement undoable edits in `command/`.

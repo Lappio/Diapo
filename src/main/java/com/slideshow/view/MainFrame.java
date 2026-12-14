@@ -233,7 +233,7 @@ public final class MainFrame extends JFrame {
     public void updateWindowTitle() {
         String name = session.getDisplayName();
         String dirtySuffix = session.isDirty() ? " *" : "";
-        setTitle(isStartScreen() ? "SlideShow" : "SlideShow - " + name + dirtySuffix);
+        setTitle(isStartScreen() ? "Diapo" : "Diapo - " + name + dirtySuffix);
     }
 
     public AppController getController() {

@@ -24,7 +24,7 @@ import javax.swing.border.Border;
 
 /**
  * Centralized modern light-theme visual tokens, Chinese-friendly font resolution,
- * and DPI-independent Java2D vector icons for the SlideShow desktop UI.
+ * and DPI-independent Java2D vector icons for the Diapo desktop UI.
  */
 public final class UiTheme {
     public static final Color CANVAS_BG = new Color(0xECEEF1);

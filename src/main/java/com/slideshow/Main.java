@@ -13,7 +13,7 @@ import javax.swing.ImageIcon;
 import javax.swing.SwingUtilities;
 
 /**
- * Desktop entry point for the SlideShow presentation editor & player.
+ * Desktop entry point for the Diapo presentation editor & player.
  * Initializes crisp Java2D font/rendering settings and launches {@link MainFrame} on the EDT.
  */
 public final class Main {
@@ -37,6 +37,7 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        System.setProperty("apple.awt.application.name", "Diapo");
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
 
