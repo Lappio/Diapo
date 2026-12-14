@@ -124,7 +124,7 @@ class FullScreenPlayerTest {
         assertFalse(result.hasWarnings(), "samples/demo.ssp must load with 0 warnings: " + result.warnings());
 
         Presentation demo = result.presentation();
-        assertEquals(3, demo.getSlideCount(), "samples/demo.ssp must contain 3 slides");
+        assertEquals(8, demo.getSlideCount(), "samples/demo.ssp must contain 8 slides");
 
         boolean hasEmbeddedImage = demo.getSlides().stream()
                 .flatMap(s -> s.getElements().stream())
