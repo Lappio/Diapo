@@ -1,5 +1,6 @@
 package com.slideshow.render;
 
+import com.slideshow.geometry.Alignment;
 import com.slideshow.geometry.HitTester;
 import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.geometry.ResizeHandle;
@@ -92,8 +93,11 @@ public final class EditorOverlayRenderer {
      * (8 handles for box elements, 2 endpoint handles for {@link LineElement}).
      */
     public void renderSelection(Graphics2D g2, SlideElement selectedElement, ViewportTransform viewport) {
-        Objects.requireNonNull(g2, "g2 must not be null");
-        Objects.requireNonNull(viewport, "viewport must not be null");
+        renderSelection(g2, selectedElement, viewport, true);
+    }
+
+    public void renderSelection(Graphics2D g2, SlideElement selectedElement, ViewportTransform viewport,
+            boolean handles) {
         if (selectedElement == null) {
             return;
         }
@@ -121,6 +125,9 @@ public final class EditorOverlayRenderer {
                 g.draw(screenBounds);
             }
 
+            if (!handles) {
+                return;
+            }
             for (ResizeHandle handle : ResizeHandle.getHandlesFor(selectedElement)) {
                 Rectangle2D handleRect = handle.getScreenBounds(selectedElement, viewport, HANDLE_SIZE_PX);
                 drawHandleSquare(g, handleRect);
@@ -276,6 +283,28 @@ public final class EditorOverlayRenderer {
             double half = HANDLE_SIZE_PX / 2.0;
             drawHandleSquare(g, new Rectangle2D.Double(p1.getX() - half, p1.getY() - half, HANDLE_SIZE_PX, HANDLE_SIZE_PX));
             drawHandleSquare(g, new Rectangle2D.Double(p2.getX() - half, p2.getY() - half, HANDLE_SIZE_PX, HANDLE_SIZE_PX));
+        } finally {
+            g.dispose();
+        }
+    }
+
+    public void renderGuides(Graphics2D g2, ViewportTransform viewport, Alignment.Snap snap) {
+        if (snap == null) {
+            return;
+        }
+        Graphics2D g = (Graphics2D) g2.create();
+        try {
+            Rectangle2D bounds = viewport.getSlideScreenBounds();
+            g.setColor(new Color(221, 42, 136));
+            g.setStroke(new BasicStroke(1.2f));
+            if (snap.guideX() != null) {
+                double x = viewport.worldToScreen(snap.guideX(), 0).getX();
+                g.draw(new Line2D.Double(x, bounds.getMinY(), x, bounds.getMaxY()));
+            }
+            if (snap.guideY() != null) {
+                double y = viewport.worldToScreen(0, snap.guideY()).getY();
+                g.draw(new Line2D.Double(bounds.getMinX(), y, bounds.getMaxX(), y));
+            }
         } finally {
             g.dispose();
         }

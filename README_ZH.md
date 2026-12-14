@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Java 25](https://img.shields.io/badge/Java-25-2563EB.svg)](https://openjdk.org/)
 [![Runtime Deps: 0](https://img.shields.io/badge/运行时依赖-0-0EA5E9.svg)](./pom.xml)
-[![Tests: 51 Passing](https://img.shields.io/badge/JUnit%205-51%20通过-16A34A.svg)](#开发与测试)
+[![Tests: 62 Passing](https://img.shields.io/badge/JUnit%205-62%20通过-16A34A.svg)](#开发与测试)
 [![Co-Created with Antigravity](https://img.shields.io/badge/Co--Created%20with-Antigravity-6366F1.svg)](#共创与致谢)
 
 *无需任何第三方 GUI 框架或外部运行时库，只要安装 JDK 25 即可创作、编辑、保存、导出并全屏放映多页演示文稿。*
@@ -94,7 +94,7 @@ flowchart TD
 | `com.slideshow.geometry` | `960×540` 逻辑/屏幕坐标变换、固定屏幕容差命中与缩放计算 | `ViewportTransform`, `HitTester`, `ResizeHandle`, `ResizeCalculator` |
 | `com.slideshow.render` | 统一 Java2D 渲染引擎（编辑/缩略图/放映/导出共用） | `SlideRenderer`, `RenderContext`, `TextRenderer`, `ShapeRenderer`, `ImageRenderer`, `EditorOverlayRenderer` |
 | `com.slideshow.editor` | 文档会话、选中状态、拖拽临时预览与剪贴板 | `DocumentSession`, `SelectionModel`, `DragSession`, `ClipboardModel` |
-| `com.slideshow.command` | 12 个可逆编辑命令与单调状态 ID 撤销/重做栈 | `Command`, `CommandManager`, 各类增删改移缩命令 |
+| `com.slideshow.command` | 可组合的可逆编辑命令与单调状态 ID 撤销/重做栈 | `Command`, `CommandManager`, 各类增删改移缩命令 |
 | `com.slideshow.controller` | 画布工具状态机与应用协调器（EDT / `SwingWorker`） | `AppController`, `CanvasTool`, `SelectTool`, `DrawShapeTool`, `InsertTextTool` |
 | `com.slideshow.io` | `.ssp` 安全持久化与高分辨率 PNG 导出 | `PresentationStorage`, `SspZipXmlStorage`, `StorageException`, `PngExporter` |
 | `com.slideshow.view` | PowerPoint 风格三栏 Swing 界面与全屏放映窗口 | `MainFrame`, `ActionRegistry`, `SlideCanvasPanel`, `SlideListPanel`, `PropertyInspectorPanel`, `FullScreenPlayerFrame` |
@@ -106,6 +106,9 @@ flowchart TD
 ## 核心功能
 
 ### 幻灯片制作与编辑
+- **自动保存与恢复**：每 30 秒将未保存的修改（含正在输入的文字）写入 `~/.slideshow/recovery/` 下的独立副本，不覆盖原稿。异常退出后，不带文件参数启动，选择「恢复」，再另存为。正常保存或明确放弃修改后清理对应副本。
+- **多选操作**：从空白处拖动，框选与选框相交的元素。整体移动、微调、粘贴、删除均可一次撤销。复制图片后可跨文稿粘贴。
+- **智能对齐**：拖动单个元素或整个选区时，靠近页面或其他元素的边缘、中心线（4 屏幕像素内）自动吸附。粉色参考线仅在编辑时显示。右侧属性栏提供相对选区的六种对齐方式。
 - **多页面管理**：始终保证至少保留 1 页幻灯片；支持新建空白页（`Ctrl+M`）、复制页面、删除页面（末页保护）、上下排序与自定义背景色，左侧实时缓存缩略图导航。
 - **富样式文本与内联编辑**：支持点击/拖拽插入文本框，双击进入 `JTextArea` 内联编辑（`Ctrl+Enter` 或失焦提交，`Esc` 取消且不污染历史；编辑期快捷键与画布完全隔离）。基于 Java2D `AttributedString` + `LineBreakMeasurer` + `TextLayout` 实现中英文混排折行与多行 `\n` 段落，支持字体、字号（`12–96`）、颜色、**5 种文字风格**（常规/加粗/斜体/下划线/删除线）以及左/中/右对齐。
 - **基本图形与独立直线**：交互式拖拽预览绘制**矩形、正圆（1:1 约束）、椭圆与直线**；独立设置填充色（含无填充透明）、边框色（含无边框）、边框线宽（`1–12`）与 **4 种边框线型**（实线 `SOLID` / 虚线 `DASHED` / 点线 `DOTTED` / 点划线 `DASH_DOT`）。
@@ -114,7 +117,7 @@ flowchart TD
 
 ### 全屏放映与高清导出
 - **全屏播放（`F5` / `Shift+F5`）**：纯黑 16:9 居中无失真展示，支持键盘/鼠标翻页、右键跳转菜单、首尾页边界提示与鼠标静止自动隐藏的半透明底部控制条。
-- **PNG 导出**：一键导出当前页或全部页面为 `1920 × 1080` 高清 PNG，彻底不含编辑选中框与网格。
+- **PNG 导出**：一键导出当前页或全部页面为 `1920 × 1080` 高清 PNG，不含选中框、参考线与网格。批量导出遇到同名文件时可选择全部覆盖、跳过或取消。
 
 ---
 
@@ -126,7 +129,7 @@ flowchart TD
 
 ```text
 请帮我从 https://github.com/Lappio/SlideShow 安装并运行 SlideShow：
-1. 克隆仓库（如已存在则拉取更新），确认本机已安装 JDK 25 与 Maven 3.9+，运行 `mvn test` 验证全部 51 项 JUnit 5 测试通过并执行 `mvn package` 打包可执行 JAR；
+1. 克隆仓库（如已存在则拉取更新），确认本机已安装 JDK 25 与 Maven 3.9+，运行 `mvn test` 验证全部 62 项 JUnit 5 测试通过并执行 `mvn package` 打包可执行 JAR；
 2. 修改任何本机全局环境或配置前，先向我展示变更预览并征得确认；
 3. 构建验证完成后，使用自带示例 `samples/demo.ssp` 启动程序或给出直接运行命令。
 ```
@@ -153,7 +156,7 @@ java -jar slideshow-1.0.0.jar demo.ssp
 git clone https://github.com/Lappio/SlideShow.git
 cd SlideShow
 
-# 运行全部 51 项 JUnit 5 自动化测试
+# 运行全部 62 项 JUnit 5 自动化测试
 mvn test
 
 # 打包独立可执行 JAR -> target/slideshow-1.0.0.jar
@@ -173,6 +176,9 @@ java -jar target/slideshow-1.0.0.jar samples/demo.ssp
 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | 新建 / 打开 / 保存 `.ssp` 演示文稿 |
 | `Ctrl+M` | 在当前页后新建空白幻灯片 |
 | `Ctrl+Z` / `Ctrl+Y` | 撤销 / 重做（动态显示操作名称） |
+| `Shift + 单击` / `Shift + 框选` | 增减单个元素 / 追加框选 |
+| `Ctrl+A`（macOS 为 `⌘A`） | 在画布中全选当前页元素 |
+| `Alt + 拖动`（macOS 为 `Option`） | 临时关闭吸附 |
 | `Ctrl+C` / `Ctrl+V` / `Delete` | 复制 / 粘贴 / 删除选中图元 |
 | `方向键` / `Shift + 方向键` | 微调选中图元 `1` / `10` 逻辑单位 |
 | `Shift + 拖拽图片控制点` | 锁定原始宽高比缩放图片 |
@@ -205,7 +211,7 @@ deck.ssp (ZIP)
 **可靠性与安全防护**：
 - **原子保存**：先写入同目录 `.tmp` 临时文件并关闭流，再执行 `ATOMIC_MOVE`（自动降级 `REPLACE_EXISTING`）替换目标文件；失败自动清理 `.tmp` 且完好保留原文件。
 - **防 XXE 注入**：启用 `XMLConstants.FEATURE_SECURE_PROCESSING`，禁止 `DOCTYPE` 声明并禁用外部 DTD/Schema 访问。
-- **防 ZIP 炸弹与路径穿越**：纯内存流式解包不落盘；仅白名单允许 `presentation.xml` 与单层 `media/*`，拦截 `..`/盘符/绝对路径；限制条目数 ≤ `500`、单文件解压 ≤ `20 MB`、总解压 ≤ `100 MB`。
+- **防 ZIP 炸弹与路径穿越**：纯内存流式解包不落盘；仅白名单允许 `presentation.xml` 与单层 `media/*`，拦截 `..`/盘符/绝对路径；限制条目数 ≤ `500`、单文件解压 ≤ `20 MiB`、总解压 ≤ `100 MiB`。保存时在替换原文件前执行同样的检查，最多可嵌入 499 张不同图片，另一个条目留给 XML。
 - **容错降级**：校验格式主版本与有限非负坐标；缺失图片资源时给出非致命告警并在画布渲染清晰占位图而不崩溃。
 
 ---
@@ -220,12 +226,13 @@ deck.ssp (ZIP)
 
 ## 开发与测试
 
-执行 `mvn test` 可一键运行 **10 个 JUnit 5 测试类、共 51 项自动化测试**：
+执行 `mvn test` 可一键运行 **11 个 JUnit 5 测试类、共 62 项自动化测试**：
 
 | 测试类 | 用例数 | 覆盖重点 |
 | :--- | :---: | :--- |
 | `ModelGeometryTest` | 14 | 坐标正反变换、屏幕容差直线命中、反向拖拽、比例锁定、深拷贝语义、末页保护 |
-| `CommandHistoryTest` | 6 | 12 类命令撤销/重做、状态 ID 分支脏标记、异步 `markSaved(oldStateId)`、取消拖拽 |
+| `EditorStabilityTest` | 8 | 保存队列、加载期间编辑、恢复副本、图片跨文稿粘贴、ZIP 限制与批量导出冲突 |
+| `CommandHistoryTest` | 9 | 多选与吸附、批量操作撤销/重做、状态 ID 分支脏标记、异步 `markSaved(oldStateId)`、取消拖拽 |
 | `SspSecurityTest` | 6 | 损坏 ZIP、XXE/DTD 拦截、路径穿越（`../`）、ZIP 炸弹上限、非法版本与缺失图片告警 |
 | `TextLayoutRenderTest` | 6 | 中英文折行、空/超长文本、多行 `\n`、5 种文字风格、缺失字体回退 |
 | `FullScreenPlayerTest` | 4 | 首尾页边界、黑底 16:9 居中渲染、实机 EDT 导航、`samples/demo.ssp` 零告警加载 |
@@ -251,11 +258,11 @@ SlideShow/
     │   ├── geometry/               # ViewportTransform、HitTester、ResizeCalculator
     │   ├── render/                 # 统一渲染引擎与 EditorOverlayRenderer
     │   ├── editor/                 # DocumentSession、SelectionModel、DragSession、ClipboardModel
-    │   ├── command/                # CommandManager 与 12 个可逆命令
+    │   ├── command/                # CommandManager 与 可组合的可逆命令
     │   ├── controller/             # AppController 与 CanvasTool 状态机
     │   ├── io/                     # SspZipXmlStorage 与 PngExporter
     │   └── view/                   # Swing 三栏编辑器与 FullScreenPlayerFrame
-    └── test/java/com/slideshow/    # 10 个 JUnit 5 测试类（51 项测试）
+    └── test/java/com/slideshow/    # 11 个 JUnit 5 测试类（62 项测试）
 ```
 
 ---

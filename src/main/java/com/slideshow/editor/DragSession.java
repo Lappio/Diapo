@@ -1,5 +1,6 @@
 package com.slideshow.editor;
 
+import com.slideshow.geometry.Alignment;
 import com.slideshow.geometry.ResizeCalculator;
 import com.slideshow.geometry.ResizeHandle;
 import com.slideshow.model.LineElement;
@@ -22,6 +23,7 @@ public final class DragSession {
     private static final double DRAW_DRAG_THRESHOLD = 3.0;
 
     public enum Mode {
+        MARQUEE,
         MOVE,
         RESIZE_BOX,
         RESIZE_LINE,
@@ -40,6 +42,8 @@ public final class DragSession {
     private Point2D currentWorldPoint;
     private Rectangle2D previewBounds;
     private ResizeCalculator.LineEndpoints previewLineEndpoints;
+    private Alignment.Snap snap;
+    private boolean additive;
     private boolean moved;
     private boolean cancelled;
 
@@ -63,6 +67,25 @@ public final class DragSession {
         this.previewLineEndpoints = initialLineEndpoints;
         this.moved = false;
         this.cancelled = false;
+    }
+
+    public static DragSession marquee(Point2D start, boolean additive) {
+        DragSession drag = new DragSession(Mode.MARQUEE, null, null, null, null, start, null, null);
+        drag.additive = additive;
+        return drag;
+    }
+
+    public boolean isAdditive() {
+        return additive;
+    }
+
+    public Alignment.Snap getSnap() {
+        return snap;
+    }
+
+    public void updateMove(Point2D point, Alignment.Snap snap) {
+        this.snap = snap;
+        updateMove(snap == null ? point : new Point2D.Double(point.getX() + snap.dx(), point.getY() + snap.dy()));
     }
 
     public static DragSession forMove(SlideElement element, Point2D startWorldPoint) {
@@ -226,7 +249,8 @@ public final class DragSession {
         if (cancelled) {
             return;
         }
-        if (mode != Mode.DRAW_SHAPE && mode != Mode.DRAW_LINE && mode != Mode.DRAW_TEXT) {
+        if (mode != Mode.DRAW_SHAPE && mode != Mode.DRAW_LINE
+                && mode != Mode.DRAW_TEXT && mode != Mode.MARQUEE) {
             throw new IllegalStateException("Expected DRAW_* mode, got " + mode);
         }
         Objects.requireNonNull(worldPoint, "worldPoint must not be null");
@@ -241,7 +265,7 @@ public final class DragSession {
             this.previewBounds = ResizeCalculator.calculateBoxFromDrag(
                     startWorldPoint, currentWorldPoint, forceSquare);
         }
-        this.moved = startWorldPoint.distance(currentWorldPoint) >= DRAW_DRAG_THRESHOLD;
+        this.moved = mode == Mode.MARQUEE || startWorldPoint.distance(currentWorldPoint) >= DRAW_DRAG_THRESHOLD;
     }
 
     public void cancel() {

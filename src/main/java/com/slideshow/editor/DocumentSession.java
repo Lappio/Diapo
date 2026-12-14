@@ -1,6 +1,8 @@
 package com.slideshow.editor;
 
 import com.slideshow.command.CommandManager;
+import com.slideshow.command.GroupCommand;
+import com.slideshow.command.MoveElementCommand;
 import com.slideshow.model.Presentation;
 import com.slideshow.model.PresentationListener;
 import com.slideshow.model.Slide;
@@ -84,6 +86,19 @@ public final class DocumentSession implements AutoCloseable {
     public Slide getCurrentSlide() {
         selectionModel.clampToPresentation(presentation);
         return presentation.getSlide(selectionModel.getCurrentSlideIndex());
+    }
+
+    public List<SlideElement> selection() {
+        return selectionModel.selectedOn(getCurrentSlide());
+    }
+
+    public void moveSelection(double dx, double dy) {
+        Slide slide = getCurrentSlide();
+        List<SlideElement> selected = selectionModel.selectedOn(slide);
+        if (!selected.isEmpty() && (dx != 0 || dy != 0)) {
+            commandManager.execute(new GroupCommand(selected.stream()
+                    .map(e -> new MoveElementCommand(presentation, slide, e, dx, dy)).toList()));
+        }
     }
 
     public boolean isDirty() {

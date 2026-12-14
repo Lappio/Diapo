@@ -3,13 +3,15 @@ package com.slideshow.editor;
 import com.slideshow.model.Presentation;
 import com.slideshow.model.Slide;
 import com.slideshow.model.SlideElement;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Tracks active slide index, selected element ID, canvas zoom/fit mode, and grid visibility.
+ * Tracks active slide index, selected element IDs, canvas zoom/fit mode, and grid visibility.
  */
 public final class SelectionModel {
     public static final double MIN_ZOOM = 0.25;
@@ -17,7 +19,7 @@ public final class SelectionModel {
     public static final double DEFAULT_ZOOM = 1.0;
 
     private int currentSlideIndex = 0;
-    private String selectedElementId = null;
+    private Set<String> ids = Set.of();
     private double zoomScale = DEFAULT_ZOOM;
     private boolean fitToWindow = true;
     private boolean gridVisible = false;
@@ -30,13 +32,13 @@ public final class SelectionModel {
     public void setCurrentSlideIndex(int index) {
         int clamped = Math.max(0, index);
         boolean slideChanged = clamped != this.currentSlideIndex;
-        boolean selectionCleared = slideChanged && this.selectedElementId != null;
+        boolean selectionCleared = slideChanged && !ids.isEmpty();
         if (!slideChanged) {
             return;
         }
         this.currentSlideIndex = clamped;
         if (selectionCleared) {
-            this.selectedElementId = null;
+            ids = Set.of();
         }
         notifySlideSelected();
         if (selectionCleared) {
@@ -50,16 +52,36 @@ public final class SelectionModel {
         setCurrentSlideIndex(clamped);
     }
 
+    /** Single-element controls are deliberately inactive for a group. */
     public String getSelectedElementId() {
-        return selectedElementId;
+        return ids.size() == 1 ? ids.iterator().next() : null;
+    }
+
+    public Set<String> getSelectedIds() {
+        return ids;
+    }
+
+    public List<SlideElement> selectedOn(Slide slide) {
+        return slide.getElements().stream().filter(e -> ids.contains(e.getId())).toList();
     }
 
     public void setSelectedElementId(String elementId) {
-        if (Objects.equals(this.selectedElementId, elementId)) {
-            return;
+        selectIds(elementId == null ? Set.of() : Set.of(elementId));
+    }
+
+    public void selectIds(Set<String> selection) {
+        if (!ids.equals(selection)) {
+            ids = Set.copyOf(selection);
+            notifyElementSelected();
         }
-        this.selectedElementId = elementId;
-        notifyElementSelected();
+    }
+
+    public void toggle(SlideElement element) {
+        Set<String> next = new HashSet<>(ids);
+        if (!next.add(element.getId())) {
+            next.remove(element.getId());
+        }
+        selectIds(next);
     }
 
     public void selectElement(SlideElement element) {
@@ -80,6 +102,7 @@ public final class SelectionModel {
     }
 
     public Optional<SlideElement> getSelectedElement(Presentation presentation) {
+        String selectedElementId = getSelectedElementId();
         if (selectedElementId == null) {
             return Optional.empty();
         }
@@ -87,7 +110,7 @@ public final class SelectionModel {
     }
 
     /**
-     * Clamps {@link #currentSlideIndex} and validates {@link #selectedElementId} against {@code presentation}.
+     * Clamps {@link #currentSlideIndex} and validates selected IDs against {@code presentation}.
      */
     public void clampToPresentation(Presentation presentation) {
         Objects.requireNonNull(presentation, "presentation must not be null");
@@ -96,19 +119,21 @@ public final class SelectionModel {
         boolean slideChanged = clamped != currentSlideIndex;
         currentSlideIndex = clamped;
 
-        boolean elementCleared = false;
-        if (selectedElementId != null) {
-            Slide slide = presentation.getSlide(currentSlideIndex);
-            if (slide.findElementById(selectedElementId).isEmpty()) {
-                selectedElementId = null;
-                elementCleared = true;
-            }
-        }
         if (slideChanged) {
             notifySlideSelected();
         }
-        if (elementCleared) {
-            notifyElementSelected();
+        if (ids.size() == 1) {
+            if (presentation.getSlide(currentSlideIndex).findElementById(getSelectedElementId()).isEmpty()) {
+                clearElementSelection();
+            }
+        } else if (!ids.isEmpty()) {
+            Set<String> valid = new HashSet<>();
+            for (SlideElement element : presentation.getSlide(currentSlideIndex).getElements()) {
+                if (ids.contains(element.getId())) {
+                    valid.add(element.getId());
+                }
+            }
+            selectIds(valid);
         }
     }
 
@@ -169,9 +194,9 @@ public final class SelectionModel {
 
     public void reset() {
         boolean slideChanged = this.currentSlideIndex != 0;
-        boolean elementChanged = this.selectedElementId != null;
+        boolean elementChanged = !ids.isEmpty();
         this.currentSlideIndex = 0;
-        this.selectedElementId = null;
+        ids = Set.of();
         if (slideChanged) {
             notifySlideSelected();
         }
@@ -206,7 +231,7 @@ public final class SelectionModel {
 
     private void notifyElementSelected() {
         for (SelectionListener listener : listeners) {
-            listener.onElementSelected(selectedElementId);
+            listener.onElementSelected(getSelectedElementId());
         }
     }
 

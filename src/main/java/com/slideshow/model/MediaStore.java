@@ -107,6 +107,25 @@ public final class MediaStore implements AutoCloseable {
         return toEntry(asset);
     }
 
+    /** Share a clipboard asset without re-decoding or overwriting an unrelated imported ID. */
+    public String transferTo(String id, MediaStore destination) {
+        MediaAsset asset = assets.get(id);
+        if (asset == null) {
+            return id;
+        }
+        String candidate = id;
+        for (int suffix = 1; ; suffix++) {
+            MediaAsset existing = destination.assets.putIfAbsent(candidate,
+                    candidate.equals(id) ? asset : new MediaAsset(candidate, asset.rawBytes(), asset.image(),
+                            asset.width(), asset.height()));
+            if (existing == null || existing == asset
+                    || java.util.Arrays.equals(existing.rawBytes(), asset.rawBytes())) {
+                return candidate;
+            }
+            candidate = suffix + "-" + id;
+        }
+    }
+
     public BufferedImage getImage(String mediaId) {
         if (mediaId == null) {
             return null;

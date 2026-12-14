@@ -51,6 +51,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.InputMap;
@@ -513,7 +514,18 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
                     && (dragSession.getMode() == DragSession.Mode.MOVE
                     || dragSession.getMode() == DragSession.Mode.RESIZE_BOX
                     || dragSession.getMode() == DragSession.Mode.RESIZE_LINE);
-            if (hidingDraggedTarget) {
+            if (hidingDraggedTarget && dragSession.getMode() == DragSession.Mode.MOVE) {
+                // Translate copies in place in the paint order, never the live elements.
+                Slide preview = new Slide(slide.getId(), slide.getBackgroundColor());
+                for (SlideElement element : slide.getElements()) {
+                    if (session.getSelectionModel().getSelectedIds().contains(element.getId())) {
+                        element = element.snapshotCopy();
+                        element.translate(dragSession.getDeltaX(), dragSession.getDeltaY());
+                    }
+                    preview.addElement(element);
+                }
+                slide = preview;
+            } else if (hidingDraggedTarget) {
                 ctx = ctx.withExcludedElementId(dragSession.getTargetElementId());
             } else if (isInlineEditing()) {
                 ctx = ctx.withExcludedElementId(inlineEditingElement.getId());
@@ -533,11 +545,16 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
             }
 
             // 5. Render active DragSession preview OR selection handles
-            if (dragSession != null && !dragSession.isCancelled()) {
+            if (dragSession != null && !dragSession.isCancelled() && dragSession.getMode() != DragSession.Mode.MOVE) {
                 paintDragPreview(g2, dragSession, ctx);
             } else if (!isInlineEditing()) {
-                Optional<SlideElement> selected = session.getSelectionModel().getSelectedElement(presentation);
-                selected.ifPresent(element -> overlayRenderer.renderSelection(g2, element, viewportTransform));
+                var selected = session.getSelectionModel().selectedOn(slide);
+                for (SlideElement element : selected) {
+                    overlayRenderer.renderSelection(g2, element, viewportTransform, selected.size() == 1);
+                }
+                if (dragSession != null) {
+                    overlayRenderer.renderGuides(g2, viewportTransform, dragSession.getSnap());
+                }
             }
         } finally {
             g2.dispose();
@@ -560,7 +577,7 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
 
     private void paintDragPreview(Graphics2D g2, DragSession drag, RenderContext ctx) {
         switch (drag.getMode()) {
-            case MOVE, RESIZE_BOX, RESIZE_LINE -> {
+            case RESIZE_BOX, RESIZE_LINE -> {
                 SlideElement orig = drag.getOriginalSnapshot();
                 if (orig != null) {
                     SlideElement preview = orig.snapshotCopy();
@@ -581,8 +598,7 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
                         pg.dispose();
                     }
                 }
-                if (drag.getMode() == DragSession.Mode.RESIZE_LINE
-                        || (drag.getMode() == DragSession.Mode.MOVE && drag.getOriginalSnapshot() instanceof LineElement)) {
+                if (drag.getMode() == DragSession.Mode.RESIZE_LINE) {
                     if (drag.getPreviewLineEndpoints() != null) {
                         ShapeStyle lineStyle = drag.getOriginalSnapshot() instanceof LineElement l
                                 ? l.getShapeStyle() : getActiveLineStyle();
@@ -604,7 +620,7 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
                             g2, drag.getPreviewLineEndpoints(), getActiveLineStyle(), viewportTransform);
                 }
             }
-            case DRAW_TEXT -> {
+            case MARQUEE, DRAW_TEXT -> {
                 if (drag.getPreviewBounds() != null) {
                     overlayRenderer.renderBoxPreview(g2, drag.getPreviewBounds(), viewportTransform);
                 }
@@ -693,7 +709,9 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
         Optional<SlideElement> hit = hitTester.hitTestElement(
                 slide, new Point2D.Double(e.getX(), e.getY()), viewportTransform);
         if (hit.isPresent()) {
-            session.getSelectionModel().selectElement(hit.get());
+            if (!session.getSelectionModel().getSelectedIds().contains(hit.get().getId())) {
+                session.getSelectionModel().selectElement(hit.get());
+            }
         } else {
             session.getSelectionModel().clearElementSelection();
         }
@@ -703,6 +721,17 @@ public final class SlideCanvasPanel extends JPanel implements CanvasInteractionH
     private void installKeyboardBindings() {
         InputMap im = getInputMap(JComponent.WHEN_FOCUSED);
         javax.swing.ActionMap am = getActionMap();
+
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                "canvas-select-all");
+        am.put("canvas-select-all", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                cancelActiveDrag();
+                session.getSelectionModel().selectIds(session.getCurrentSlide().getElements().stream()
+                        .map(SlideElement::getId).collect(Collectors.toSet()));
+            }
+        });
 
         bindNudge(im, am, KeyEvent.VK_LEFT, 0, -1, 0, "nudge-left");
         bindNudge(im, am, KeyEvent.VK_RIGHT, 0, 1, 0, "nudge-right");

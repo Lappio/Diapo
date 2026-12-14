@@ -12,7 +12,12 @@ public record CanvasPointerEvent(
         Point2D screenPoint,
         int clickCount,
         boolean shiftDown,
-        boolean primaryButton) {
+        boolean primaryButton,
+        boolean altDown) {
+
+    public CanvasPointerEvent(Point2D screenPoint, int clickCount, boolean shiftDown, boolean primaryButton) {
+        this(screenPoint, clickCount, shiftDown, primaryButton, false);
+    }
 
     public CanvasPointerEvent {
         Objects.requireNonNull(screenPoint, "screenPoint must not be null");
@@ -39,6 +44,6 @@ public record CanvasPointerEvent(
                 new Point2D.Double(e.getX(), e.getY()),
                 e.getClickCount(),
                 e.isShiftDown(),
-                primary);
+                primary, e.isAltDown());
     }
 }

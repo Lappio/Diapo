@@ -182,7 +182,9 @@ public final class StatusBarPanel extends JPanel {
             pageLabel.setText("第 " + current + " / " + total + " 页");
 
             Optional<SlideElement> selectedOpt = selection.getSelectedElement(presentation);
-            if (selectedOpt.isEmpty()) {
+            if (selection.getSelectedIds().size() > 1) {
+                selectionLabel.setText("已选 " + selection.getSelectedIds().size() + " 个元素");
+            } else if (selectedOpt.isEmpty()) {
                 selectionLabel.setText("未选中元素");
             } else {
                 selectionLabel.setText(describeElement(selectedOpt.get()));
